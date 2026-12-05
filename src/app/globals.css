@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  --rs-forest: #123524;
+  --rs-forest-deep: #0b2418;
+  --rs-forest-mid: #1c4d35;
+  --rs-cream: #faf6ee;
+  --rs-cream-dark: #f2ead9;
+  --rs-amber: #d97706;
+  --rs-amber-soft: #fef3c7;
+  --rs-ink: #17231c;
+  --rs-muted: #4b5d52;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--rs-cream);
+  color: var(--rs-ink);
+  font-family: "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", -apple-system,
+    BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
