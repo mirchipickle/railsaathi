@@ -1,4 +1,12 @@
+/**
+ * INACTIVE FOR PHASE 1 WEB PROTOTYPE:
+ * Preserved from the earlier Twilio WhatsApp Sandbox setup.
+ * The standalone web chat (/chat) does not depend on Twilio credentials
+ * or send external messages.
+ */
 import twilio from "twilio";
+
+export const TWILIO_INTEGRATION_ACTIVE = false;
 
 export interface SignatureValidationInput {
   authToken: string | undefined;

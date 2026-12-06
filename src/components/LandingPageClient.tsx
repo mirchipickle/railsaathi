@@ -96,8 +96,8 @@ export function LandingPageClient() {
               <a href="#benefits" className="hover:text-[#D97706]">
                 {copy.nav.benefits}
               </a>
-              <a href="#how-to-test" className="hover:text-[#D97706]">
-                {copy.nav.testChatbot}
+              <a href="#how-to-try" className="hover:text-[#D97706]">
+                {copy.nav.howToTry}
               </a>
               <a href="#roadmap" className="hover:text-[#D97706]">
                 {copy.nav.roadmap}
@@ -109,6 +109,13 @@ export function LandingPageClient() {
                 {copy.nav.apiHealth}
               </Link>
             </nav>
+
+            <Link
+              href="/chat"
+              className="rounded-xl bg-[#123524] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1C4D35] sm:text-sm"
+            >
+              {copy.nav.startChat}
+            </Link>
 
             {/* Language Switcher Pill */}
             <div
@@ -170,23 +177,28 @@ export function LandingPageClient() {
                 {copy.hero.intro}
               </p>
 
+              <p className="mt-3 max-w-2xl rounded-xl border border-[#D97706]/30 bg-[#FEF3C7]/60 px-4 py-2.5 text-xs font-medium leading-relaxed text-[#78350F] sm:text-sm">
+                {copy.hero.disclaimer}
+              </p>
+
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <a
-                  href="#how-to-test"
-                  className="inline-flex items-center justify-center rounded-xl bg-[#123524] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1C4D35]"
+                <Link
+                  href="/chat"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123524] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1C4D35] sm:text-base"
                 >
-                  {copy.hero.primaryCta}
-                </a>
+                  <span>{copy.hero.primaryCta}</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
                 <a
                   href="#roadmap"
-                  className="inline-flex items-center justify-center rounded-xl border border-[#123524]/25 bg-white px-5 py-3 text-sm font-semibold text-[#123524] transition hover:bg-[#F2EAD9]"
+                  className="inline-flex items-center justify-center rounded-xl border border-[#123524]/25 bg-white px-5 py-3.5 text-sm font-semibold text-[#123524] transition hover:bg-[#F2EAD9]"
                 >
                   {copy.hero.secondaryCta}
                 </a>
               </div>
             </div>
 
-            {/* Static WhatsApp Preview Card */}
+            {/* Static Chat Preview Card */}
             <div className="lg:col-span-5">
               <div className="overflow-hidden rounded-2xl border border-[#123524]/15 bg-white shadow-lg">
                 <div className="flex items-center justify-between bg-[#123524] px-5 py-3.5 text-white">
@@ -270,8 +282,8 @@ export function LandingPageClient() {
           </div>
         </section>
 
-        {/* How to Test Section */}
-        <section id="how-to-test" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        {/* How to Try Demo Section */}
+        <section id="how-to-try" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <div className="grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <span className="text-xs font-bold uppercase tracking-wider text-[#D97706]">
@@ -283,6 +295,16 @@ export function LandingPageClient() {
               <p className="mt-3 text-sm leading-relaxed text-[#36493E] sm:text-base">
                 {copy.testingSection.intro}
               </p>
+
+              <div className="mt-5">
+                <Link
+                  href="/chat"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123524] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1C4D35]"
+                >
+                  <span>{copy.testingSection.tryNowCta}</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </div>
 
               <div className="mt-6 rounded-2xl border border-[#D97706]/35 bg-[#FEF3C7]/60 p-5">
                 <h3 className="text-sm font-bold text-[#92400E]">
@@ -314,8 +336,7 @@ export function LandingPageClient() {
                 </div>
                 <p className="mt-3 rounded-xl bg-[#FAF6EE] px-4 py-3 text-xs text-[#4B5D52]">
                   {copy.testingSection.fallbackNotePrefix}
-                  <strong>1</strong>, <strong>2</strong>,{" "}
-                  <strong>START</strong>, <strong>HELP</strong>
+                  <strong>0000000001</strong>
                   {copy.testingSection.fallbackNoteSuffix}
                 </p>
               </div>

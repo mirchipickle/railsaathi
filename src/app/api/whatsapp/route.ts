@@ -1,3 +1,9 @@
+/**
+ * INACTIVE FOR PHASE 1 WEB PROTOTYPE:
+ * Preserved legacy Twilio WhatsApp webhook endpoint.
+ * The standalone RailSaathi web prototype uses /chat and does not require
+ * Twilio credentials or external messaging providers.
+ */
 import { getChatbotReply } from "@/lib/chatbot";
 import {
   createWhatsAppTwimlResponse,
