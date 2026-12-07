@@ -618,11 +618,13 @@ export function ChatCardRenderer({
   language,
   onSubmitPreferences,
   onSelectReminderMinutes,
+  onQuickAction,
 }: {
   card: ChatResponseCard;
   language: ChatLanguage;
   onSubmitPreferences: (prefs: AlternativePreferences) => void;
   onSelectReminderMinutes: (minutes: 15 | 30) => void;
+  onQuickAction?: (value: string, label: string) => void;
 }) {
   const isHindi = language === "hi";
 
@@ -744,6 +746,53 @@ export function ChatCardRenderer({
             ))}
           </div>
         </div>
+
+        {card.chartPreview ? (
+          <div className="mt-2.5 rounded-lg border border-emerald-300 bg-emerald-50/70 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-emerald-950">
+                {isHindi
+                  ? "रिजर्वेशन चार्ट उपलब्ध है"
+                  : "Reservation Chart Available"}
+              </span>
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                {isHindi ? "चार्ट तैयार" : "Chart Prepared"}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-emerald-900">
+              {(() => {
+                const details = card.chartPreview.vacantBerthDetails ?? [];
+                const nowCount = details.filter(
+                  (d) => d.availabilityKind === "vacant_now"
+                ).length;
+                const laterCount = details.filter(
+                  (d) => d.availabilityKind === "vacant_later"
+                ).length;
+                return isHindi
+                  ? `चार्ट के अनुसार ${nowCount} बर्थ अभी खाली हैं और ${laterCount} बर्थ आगे के स्टेशनों से खाली होंगी (TTE से संपर्क करें)।`
+                  : `${nowCount} vacant berth(s) from boarding and ${laterCount} berth(s) becoming vacant at upcoming stations — consult the TTE for occupancy.`;
+              })()}
+            </p>
+            {onQuickAction ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onQuickAction(
+                    "vacant seats",
+                    isHindi
+                      ? "खाली और अगले स्टेशनों पर खाली होने वाली सीटें देखें"
+                      : "See Vacant & Station-Wise Seats (TTE)"
+                  )
+                }
+                className="mt-2 cursor-pointer rounded-lg bg-[#123524] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#1C4D35]"
+              >
+                {isHindi
+                  ? "चार्ट और खाली सीटें देखें (TTE) →"
+                  : "View Chart & Station-Wise Vacant Seats →"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {card.externalLink ? (
           <div className="mt-2.5">
@@ -937,6 +986,14 @@ export function ChatCardRenderer({
   if (card.kind === "reservation_chart") {
     const { chart } = card;
     const isPrepared = chart.chartStatus === "prepared";
+    const vacantDetails = chart.vacantBerthDetails ?? [];
+    const vacantNow = vacantDetails.filter(
+      (d) => d.availabilityKind === "vacant_now"
+    );
+    const vacantLater = vacantDetails.filter(
+      (d) => d.availabilityKind === "vacant_later"
+    );
+
     return (
       <CardContainer
         tone={isPrepared ? "green" : "amber"}
@@ -992,6 +1049,90 @@ export function ChatCardRenderer({
               : "Chart is not yet prepared. Reservation charts are typically prepared ~4 hours before train departure."}
           </p>
         )}
+
+        {vacantNow.length > 0 ? (
+          <div className="mt-2.5 rounded-lg border border-emerald-200 bg-white p-2.5">
+            <div className="mb-1.5 text-[11px] font-bold text-emerald-900">
+              {isHindi
+                ? "अभी खाली सीटें (बोर्डिंग से उपलब्ध)"
+                : "Currently Vacant Seats (Available from Boarding)"}
+            </div>
+            <div className="space-y-1.5">
+              {vacantNow.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-md border border-emerald-100 bg-emerald-50/50 p-2 text-[11px]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-bold text-[#123524]">
+                      {item.coach} / {isHindi ? "बर्थ" : "Berth"} {item.berth} (
+                      {item.berthType} • {item.travelClass})
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                      {isHindi ? "अभी खाली" : "Vacant Now"}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[#36493E]">
+                    <strong>{isHindi ? "खंड:" : "Segment:"}</strong>{" "}
+                    {isHindi
+                      ? `${item.fromStationHi} → ${item.toStationHi}`
+                      : `${item.fromStation} → ${item.toStation}`}
+                  </div>
+                  <div className="mt-0.5 text-[#4B5D52]">
+                    {isHindi ? item.tteNoteHi : item.tteNote}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {vacantLater.length > 0 ? (
+          <div className="mt-2.5 rounded-lg border border-sky-200 bg-white p-2.5">
+            <div className="mb-1.5 text-[11px] font-bold text-sky-900">
+              {isHindi
+                ? "आगामी स्टेशनों पर खाली होने वाली सीटें"
+                : "Seats Becoming Vacant at Upcoming Stations"}
+            </div>
+            <div className="space-y-1.5">
+              {vacantLater.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-md border border-sky-100 bg-sky-50/50 p-2 text-[11px]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-bold text-[#123524]">
+                      {item.coach} / {isHindi ? "बर्थ" : "Berth"} {item.berth} (
+                      {item.berthType} • {item.travelClass})
+                    </span>
+                    <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900">
+                      {isHindi
+                        ? `${item.fromStationHi} से खाली`
+                        : `Vacant from ${item.fromStation}`}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[#36493E]">
+                    <strong>{isHindi ? "खाली खंड:" : "Vacant Segment:"}</strong>{" "}
+                    {isHindi
+                      ? `${item.fromStationHi} → ${item.toStationHi}`
+                      : `${item.fromStation} → ${item.toStation}`}
+                  </div>
+                  <div className="mt-0.5 text-[#4B5D52]">
+                    {isHindi ? item.tteNoteHi : item.tteNote}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {isPrepared ? (
+          <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-950">
+            {isHindi
+              ? "TTE सलाह: किसी भी खाली बर्थ पर बैठने या प्रतीक्षा सूची यात्री को आवंटित कराने से पहले ऑन-बोर्ड TTE से अवश्य बात करें और मिश्रित टिकट के नियम सत्यापित करें।"
+              : "Consult the TTE: Always speak with the on-board Travelling Ticket Examiner (TTE) before occupying a vacant or upcoming-vacant berth and verify travel eligibility for any waitlisted passenger."}
+          </div>
+        ) : null}
 
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[10px] text-[#4B5D52]">

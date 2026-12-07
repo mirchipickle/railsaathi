@@ -109,7 +109,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       badge: "Demo Data",
       userGreeting: "English (1)",
       botMenu:
-        "Enter a 10-digit PNR number (demo PNRs: 0000000001 to 0000000012).",
+        "Enter a 10-digit PNR number (demo PNRs: 0000000001 to 0000000016).",
       userChoice: "0000000001",
       botReply:
         "12760 Charminar Express (HYB → MAS) • 3A\nBooking: GNWL 25 | Current: GNWL 12\nYour waiting list position improved. Tap Find Alternatives or Track My PNR.",
@@ -123,9 +123,9 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           id: "understand",
           title: "Understand your ticket",
-          status: "12 demo PNR scenarios live in Phase 1.1",
+          status: "16 demo PNR scenarios live in Phase 1.1",
           description:
-            "Clear, jargon-free explanations of WL, GNWL, RLWL, PQWL, TQWL, RQWL, RAC, CNF, and mixed bookings in English and Hindi.",
+            "Clear, jargon-free explanations of WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL, RAC, CNF, and mixed bookings in English and Hindi.",
         },
         {
           id: "informed",
@@ -147,10 +147,10 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       eyebrow: "Try Phase 1.1 Now",
       heading: "How to try the RailSaathi web chat",
       intro:
-        "Click Start Chat to open the conversational web interface directly in your browser. Explore all 12 simulated PNR scenarios with no external setup required.",
+        "Click Start Chat to open the conversational web interface directly in your browser. Explore all 16 simulated PNR scenarios with no external setup required.",
       noticeTitle: "Simulated Railway Data Only",
       noticeBody:
-        "This educational prototype does not connect to IRCTC, live railway APIs, or WhatsApp. Real PNR numbers are never stored or transmitted—only demonstration PNRs 0000000001 to 0000000012 are supported.",
+        "This educational prototype does not connect to IRCTC, live railway APIs, or WhatsApp. Real PNR numbers are never stored or transmitted—only demonstration PNRs 0000000001 to 0000000016 are supported.",
       commandsTitle: "What you can try inside /chat",
       commands: [
         {
@@ -159,9 +159,9 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
             "Select your preferred conversation language using buttons or by typing 1 or 2.",
         },
         {
-          command: "0000000001 – 0000000012",
+          command: "0000000001 – 0000000016",
           result:
-            "Inspect 12 simulated scenarios: GNWL 12, WL 25, RAC 4, charted WL e-ticket, CNF, mixed statuses, retrieval error, RLWL, PQWL, TQWL, CAN, and RQWL.",
+            "Inspect 16 simulated scenarios: GNWL, WL, RAC, charted WL (e-ticket & counter), CNF, mixed (charted & un-charted), retrieval error, RLWL, RLGN, PQWL, TQWL, RSWL, CAN, and RQWL.",
         },
         {
           command: "Find Alternatives",
@@ -177,7 +177,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       tryNowCta: "Start Chat Now",
       fallbackNotePrefix:
         "Leading zeros are preserved during 10-digit PNR validation — try entering ",
-      fallbackNoteSuffix: " (or 0000000001–0000000012) inside the chat.",
+      fallbackNoteSuffix: " (or 0000000001–0000000016) inside the chat.",
     },
     roadmapSection: {
       heading: "Development Scope & Next Phases",
@@ -190,7 +190,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
           isCurrent: true,
           items: [
             "Compact color-coded ticket cards (Green CNF, Blue RAC, Amber WL, Red CAN/Charted WL)",
-            "12 simulated PNR scenarios (0000000001–0000000012) & status-driven quick actions",
+            "16 simulated PNR scenarios (0000000001–0000000016) & status-driven quick actions",
             "Conversational alternative discovery, flexibility preferences, and side-by-side comparison",
             "Honest confirmation-chance guardrails, simulated tracking/chart previews & 15/30m foreground reminder",
           ],
@@ -244,7 +244,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       badge: "डेमो डेटा",
       userGreeting: "हिंदी (2)",
       botMenu:
-        "10-अंकों का PNR दर्ज करें (डेमो PNR: 0000000001 से 0000000012)।",
+        "10-अंकों का PNR दर्ज करें (डेमो PNR: 0000000001 से 0000000016)।",
       userChoice: "0000000001",
       botReply:
         "12760 चारमीनार एक्सप्रेस (HYB → MAS) • 3A\nबुकिंग: GNWL 25 | वर्तमान: GNWL 12\nआपकी स्थिति में सुधार हुआ है। वैकल्पिक ट्रेनें देखें।",
@@ -258,9 +258,9 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           id: "understand",
           title: "अपना टिकट समझें",
-          status: "Phase 1.1 में 12 डेमो PNR परिदृश्य लाइव",
+          status: "Phase 1.1 में 16 डेमो PNR परिदृश्य लाइव",
           description:
-            "English और हिंदी में WL, GNWL, RLWL, PQWL, TQWL, RQWL, RAC, CNF और मिश्रित बुकिंग की सरल और स्पष्ट व्याख्या।",
+            "English और हिंदी में WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL, RAC, CNF और मिश्रित बुकिंग की सरल और स्पष्ट व्याख्या।",
         },
         {
           id: "informed",
@@ -282,10 +282,10 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       eyebrow: "Phase 1.1 अभी आज़माएं",
       heading: "रेलसाथी वेब चैट कैसे आज़माएं",
       intro:
-        "सीधे अपने ब्राउज़र में संवादात्मक वेब इंटरफ़ेस खोलने के लिए 'चैट शुरू करें' पर क्लिक करें। सभी 12 डेमो PNR परिदृश्य बिना किसी बाहरी सेटअप के जांचें।",
+        "सीधे अपने ब्राउज़र में संवादात्मक वेब इंटरफ़ेस खोलने के लिए 'चैट शुरू करें' पर क्लिक करें। सभी 16 डेमो PNR परिदृश्य बिना किसी बाहरी सेटअप के जांचें।",
       noticeTitle: "केवल डेमो रेलवे डेटा",
       noticeBody:
-        "यह शैक्षणिक प्रोटोटाइप IRCTC, लाइव रेलवे API या WhatsApp से जुड़ा नहीं है। कोई वास्तविक PNR सेव या भेजा नहीं जाता — केवल डेमो PNR 0000000001 से 0000000012 समर्थित हैं।",
+        "यह शैक्षणिक प्रोटोटाइप IRCTC, लाइव रेलवे API या WhatsApp से जुड़ा नहीं है। कोई वास्तविक PNR सेव या भेजा नहीं जाता — केवल डेमो PNR 0000000001 से 0000000016 समर्थित हैं।",
       commandsTitle: "/chat में आप क्या आज़मा सकते हैं",
       commands: [
         {
@@ -294,9 +294,9 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
             "बटन दबाकर या 1 / 2 लिखकर अपनी पसंदीदा भाषा चुनें।",
         },
         {
-          command: "0000000001 – 0000000012",
+          command: "0000000001 – 0000000016",
           result:
-            "12 डेमो स्थितियां देखें: GNWL 12, WL 25, RAC 4, चार्ट के बाद WL ई-टिकट, CNF, मिश्रित स्थिति, त्रुटि, RLWL, PQWL, TQWL, CAN व RQWL।",
+            "16 डेमो स्थितियां देखें: GNWL, WL, RAC, चार्ट के बाद WL (ई-टिकट व काउंटर), CNF, मिश्रित (चार्ट के पहले/बाद), त्रुटि, RLWL, RLGN, PQWL, TQWL, RSWL, CAN व RQWL।",
         },
         {
           command: "वैकल्पिक ट्रेनें खोजें",
@@ -312,7 +312,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       tryNowCta: "अभी चैट शुरू करें",
       fallbackNotePrefix:
         "10-अंकों की PNR जांच के दौरान शुरुआती शून्य सुरक्षित रहते हैं — चैट में ",
-      fallbackNoteSuffix: " (या 0000000001–0000000012) दर्ज करके देखें।",
+      fallbackNoteSuffix: " (या 0000000001–0000000016) दर्ज करके देखें।",
     },
     roadmapSection: {
       heading: "विकास दायरा और अगले चरण",
@@ -325,7 +325,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
           isCurrent: true,
           items: [
             "रंग-कोडित कॉम्पैक्ट टिकट कार्ड (हरा CNF, नीला RAC, पीला WL, लाल CAN/चार्टेड WL)",
-            "12 डेमो PNR परिदृश्य (0000000001–0000000012) और स्थिति-आधारित त्वरित विकल्प",
+            "16 डेमो PNR परिदृश्य (0000000001–0000000016) और स्थिति-आधारित त्वरित विकल्प",
             "संवादात्मक वैकल्पिक ट्रेन खोज, लचीलापन प्राथमिकताएं और साइड-बाई-साइड तुलना",
             "बिना अनुमानित % के ईमानदार कन्फर्मेशन मार्गदर्शन, डेमो ट्रैकिंग/चार्ट और 15/30m फोरग्राउंड रिमाइंडर",
           ],

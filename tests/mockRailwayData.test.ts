@@ -6,9 +6,9 @@ import {
 } from "@/lib/mockRailwayData";
 
 describe("Simulated railway dataset & repository separation", () => {
-  it("contains all 12 required demo PNRs from 0000000001 to 0000000012", () => {
+  it("contains all 16 demo PNRs from 0000000001 to 0000000016", () => {
     const catalog = mockRailwayRepository.getAllDemoPnrs();
-    expect(catalog).toHaveLength(12);
+    expect(catalog).toHaveLength(16);
     expect(catalog.map((d) => d.pnr)).toEqual([
       "0000000001",
       "0000000002",
@@ -22,8 +22,12 @@ describe("Simulated railway dataset & repository separation", () => {
       "0000000010",
       "0000000011",
       "0000000012",
+      "0000000013",
+      "0000000014",
+      "0000000015",
+      "0000000016",
     ]);
-    expect(DEMO_PNR_CATALOG).toHaveLength(12);
+    expect(DEMO_PNR_CATALOG).toHaveLength(16);
   });
 
   it("returns expected status codes and color tones for each demo PNR", () => {
@@ -44,6 +48,10 @@ describe("Simulated railway dataset & repository separation", () => {
       { pnr: "0000000010", statusCode: "TQWL", colorTone: "amber", chartStatus: "not_prepared" },
       { pnr: "0000000011", statusCode: "CAN", colorTone: "red", chartStatus: "not_prepared" },
       { pnr: "0000000012", statusCode: "RQWL", colorTone: "amber", chartStatus: "not_prepared" },
+      { pnr: "0000000013", statusCode: "MIXED", colorTone: "amber", chartStatus: "prepared" },
+      { pnr: "0000000014", statusCode: "RSWL", colorTone: "amber", chartStatus: "not_prepared" },
+      { pnr: "0000000015", statusCode: "RLGN", colorTone: "amber", chartStatus: "not_prepared" },
+      { pnr: "0000000016", statusCode: "WL", colorTone: "red", chartStatus: "prepared" },
     ];
 
     for (const exp of expectations) {
@@ -75,6 +83,18 @@ describe("Simulated railway dataset & repository separation", () => {
       const regretAlt = alts.find((a) => a.availabilityType === "REGRET");
       expect(regretAlt).toBeDefined();
       expect(regretAlt?.availabilityLabel).toContain("REGRET");
+    }
+  });
+
+  it("includes station-wise vacant and becoming-vacant berths for charted partially confirmed booking 0000000013", () => {
+    const res = mockRailwayRepository.lookupPnr("0000000013");
+    expect(res.kind).toBe("found");
+    if (res.kind === "found") {
+      const chart = mockRailwayRepository.getReservationChart(res.booking);
+      expect(chart.chartStatus).toBe("prepared");
+      const details = chart.vacantBerthDetails ?? [];
+      expect(details.some((d) => d.availabilityKind === "vacant_now")).toBe(true);
+      expect(details.some((d) => d.availabilityKind === "vacant_later")).toBe(true);
     }
   });
 });

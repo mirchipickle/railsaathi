@@ -21,7 +21,7 @@ You can use RailSaathi directly in your web browser—no WhatsApp setup, Twilio 
 - You can switch languages at any time using the **Language** button in the chat header.
 
 ### Step 3: Enter or Pick a 10-Digit Demo PNR
-- Type any 10-digit demo PNR between **`0000000001`** and **`0000000012`**, tap one of the quick-reply PNR buttons below the chat, or open **Demo PNRs (12)** in the top-right of the chat header.
+- Type any 10-digit demo PNR between **`0000000001`** and **`0000000016`**, tap one of the quick-reply PNR buttons below the chat, or open **Demo PNRs (16)** in the top-right of the chat header.
 - Leading zeros (such as `0000000001`) are preserved automatically.
 - Real PNR numbers are never stored or transmitted. Invalid formats (fewer/more than 10 digits or letters) and unknown PNRs are safely handled.
 
@@ -37,11 +37,14 @@ Each card separates **Booking Status**, **Current Status**, **Chart Status**, **
 ### Step 5: Take Contextual Next Actions
 Depending on your ticket status, relevant action buttons appear automatically:
 
-- **Waitlisted Tickets (`WL`, `GNWL`, `RLWL`, `PQWL`, `TQWL`, `RQWL`):**
+- **Waitlisted Tickets (`WL`, `GNWL`, `RLWL`, `RLGN`, `PQWL`, `TQWL`, `RQWL`, `RSWL`):**
   1. Tap **Find Alternative Trains and Routes**.
   2. Toggle your travel flexibility preferences (travel date, travel class, nearby boarding/destination stations, connecting trains, budget limit, or max duration)—your route, date, and class are pre-filled from your PNR.
   3. Tap **Show Alternative Journeys** to view options, select 2 or more to **Compare** side-by-side, or click **Book on IRCTC** to visit the official IRCTC website.
-  4. You can also tap **Track My PNR**, **Check Confirmation Chances** (explains why historical data is required—no fabricated percentages are shown), **Understand My Ticket Status**, or **What Should I Do?**.
+  4. Tap **Compare WL Types** to understand differences between `GNWL` (often called `GLWL`), `RLWL`, `RLGN`, `PQWL`, `TQWL` (formerly `CKWL`), `RSWL`, `RQWL`, and `REGRET`.
+  5. You can also tap **Track My PNR**, **Check Confirmation Chances** (explains why historical data is required—no fabricated percentages are shown), **Understand My Ticket Status**, or **What Should I Do?**.
+- **Partially Confirmed / Mixed Group Tickets:**
+  - If the reservation chart is **already prepared** (e.g., `0000000013`), RailSaathi displays chart availability right inside the ticket card and lets you tap **See Vacant & Station-Wise Seats (TTE)** to view currently vacant berths and berths becoming vacant at upcoming stations so you can consult the TTE.
 - **RAC Tickets:**
   - Tap **Understand RAC**, **Track My PNR**, **Find Alternatives**, **View Journey Details**, or **Check Confirmation Chances**.
 - **Confirmed Tickets (`CNF`):**
@@ -75,6 +78,10 @@ Use the chat header toolbar or quick replies at any time:
 | `0000000010` | `TQWL 10` (Tatkal Waiting List) |
 | `0000000011` | Cancelled ticket (`CAN`) |
 | `0000000012` | `RQWL 5` (Request Waiting List — Counter Ticket) |
+| `0000000013` | Partially Confirmed Group Booking (`2 CNF`, `1 WL 2`) — **Chart Prepared** with vacant & station-wise upcoming vacant seats (TTE consultation) |
+| `0000000014` | `RSWL 4` (Roadside Station Waiting List) |
+| `0000000015` | `RLGN 7` (Remote Location General Waiting List) |
+| `0000000016` | Fully waitlisted **Counter Ticket** (`WL 6`) after chart preparation (Red status) |
 
 ---
 
@@ -86,6 +93,10 @@ railsaathi/
 ├── .gitignore                        # Keeps .env.local, node_modules, and .next out of Git
 ├── package.json                      # Dependencies and npm scripts
 ├── vitest.config.mts                 # Vitest test runner configuration
+├── data/
+│   └── processed/                    # Compacted CC0 railway datasets (stations, trains, schedules) for Vercel
+├── scripts/
+│   └── build-rail-data.mjs           # Builds data/processed/*.min.json from raw open-source dumps
 ├── src/
 │   ├── app/
 │   │   ├── page.tsx                  # RailSaathi landing page (/)
@@ -93,6 +104,7 @@ railsaathi/
 │   │   ├── layout.tsx                # Shared root layout & typography
 │   │   ├── globals.css               # Tailwind CSS v4 & brand color tokens
 │   │   └── api/
+│   │       ├── alternatives/route.ts # POST /api/alternatives — searches real open-source schedules
 │   │       ├── health/route.ts       # GET /api/health — health-check JSON endpoint
 │   │       └── whatsapp/route.ts     # Preserved legacy webhook (inactive in Phase 1.1)
 │   ├── components/
@@ -102,12 +114,14 @@ railsaathi/
 │   │   └── RailSaathiLogo.tsx        # Railway-inspired SVG brand logo
 │   └── lib/
 │       ├── mockRailwayData.ts        # Separated simulated PNR, route, tracking & chart repository
+│       ├── serverRailIndex.ts        # Server-only index over data/processed/ (DataMeet CC0)
 │       ├── webChatEngine.ts          # Deterministic bilingual Phase 1.1 conversation engine
 │       ├── landingContent.ts         # Bilingual landing page copy
 │       ├── chatbot.ts                # Preserved legacy v0.1 stateless helper
 │       └── twilio.ts                 # Preserved legacy webhook signature helper (inactive)
 └── tests/
-    ├── mockRailwayData.test.ts       # Tests for 12 demo PNRs, errors & REGRET availability
+    ├── mockRailwayData.test.ts       # Tests for 16 demo PNRs, errors & REGRET availability
+    ├── serverRailIndex.test.ts       # Tests for real open-source station, schedule & /api/alternatives
     ├── webChatEngine.test.ts         # Tests for Phase 1.1 chat flows, actions & guardrails
     ├── landingContent.test.ts        # Tests for English & Hindi landing copy parity
     ├── chatbot.test.ts               # Unit tests for legacy stateless chatbot helper

@@ -161,6 +161,44 @@ describe("RailSaathi Phase 1.1 web chat engine", () => {
     expect(mixedTurn.replyText).toContain("verify with official railway rules");
   });
 
+  it("shows reservation chart availability and station-wise vacant/upcoming-vacant seats for charted mixed booking 0000000013", () => {
+    const enState = processChatInput(createInitialChatState(), "1").nextState;
+    const chartedMixed = processChatInput(enState, "0000000013");
+    expect(chartedMixed.card?.kind).toBe("ticket_summary");
+    if (chartedMixed.card?.kind === "ticket_summary") {
+      expect(chartedMixed.card.chartPreview?.chartStatus).toBe("prepared");
+      expect(
+        chartedMixed.card.chartPreview?.vacantBerthDetails?.length
+      ).toBeGreaterThan(0);
+    }
+    expect(chartedMixed.quickReplies.map((q) => q.value)).toContain(
+      "vacant seats"
+    );
+
+    const vacantTurn = processChatInput(chartedMixed.nextState, "vacant seats");
+    expect(vacantTurn.card?.kind).toBe("reservation_chart");
+    expect(vacantTurn.replyText).toContain("consult TTE");
+  });
+
+  it("explains differences between WL types (GNWL/GLWL, RLWL, RLGN, PQWL, TQWL, RSWL, RQWL) and charted counter tickets", () => {
+    const enState = processChatInput(createInitialChatState(), "1").nextState;
+    const wlTurn = processChatInput(enState, "0000000001");
+    expect(wlTurn.quickReplies.map((q) => q.value)).toContain("compare wl types");
+
+    const compareTurn = processChatInput(wlTurn.nextState, "compare wl types");
+    expect(compareTurn.card?.kind).toBe("status_explanation");
+    expect(compareTurn.replyText).toContain("GNWL");
+    expect(compareTurn.replyText).toContain("RLWL");
+    expect(compareTurn.replyText).toContain("RLGN");
+    expect(compareTurn.replyText).toContain("PQWL");
+    expect(compareTurn.replyText).toContain("TQWL");
+    expect(compareTurn.replyText).toContain("RSWL");
+    expect(compareTurn.replyText).toContain("REGRET");
+
+    const counterCharted = processChatInput(enState, "0000000016");
+    expect(counterCharted.replyText).toContain("do NOT auto-cancel online");
+  });
+
   it("runs alternative journey preference flow without re-asking booking fields", () => {
     const enState = processChatInput(createInitialChatState(), "1").nextState;
     const wlTurn = processChatInput(enState, "0000000001");

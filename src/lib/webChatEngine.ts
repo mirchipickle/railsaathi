@@ -80,6 +80,7 @@ export type ChatResponseCard =
       title: string;
       meaningTitle: string;
       meaningBullets: string[];
+      chartPreview?: MockReservationChart;
       knowMore?: KnowMoreSection;
       externalLink?: CardExternalLink;
     }
@@ -344,8 +345,36 @@ export function getContextualQuickRepliesForBooking(
         ];
   }
 
-  // Mixed passenger statuses
+  // Mixed passenger statuses (partially confirmed)
   if (booking.statusCode === "MIXED") {
+    if (booking.chartStatus === "prepared") {
+      return isHi
+        ? [
+            {
+              label: "खाली और अगले स्टेशनों पर खाली होने वाली सीटें देखें (TTE)",
+              value: "vacant seats",
+              prominent: true,
+            },
+            { label: "रिजर्वेशन चार्ट देखें", value: "reservation chart" },
+            { label: "वैकल्पिक ट्रेनें खोजें", value: "find alternatives" },
+            { label: "मिश्रित स्थिति समझें", value: "understand status" },
+            { label: "मुझे क्या करना चाहिए?", value: "what should i do" },
+            { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+          ]
+        : [
+            {
+              label: "See Vacant & Station-Wise Seats (TTE)",
+              value: "vacant seats",
+              prominent: true,
+            },
+            { label: "View Reservation Chart", value: "reservation chart" },
+            { label: "Find Alternative Trains and Routes", value: "find alternatives" },
+            { label: "Understand My Ticket Status", value: "understand status" },
+            { label: "What Should I Do?", value: "what should i do" },
+            { label: "Enter Another PNR", value: "enter another pnr" },
+          ];
+    }
+
     return isHi
       ? [
           {
@@ -373,7 +402,7 @@ export function getContextualQuickRepliesForBooking(
         ];
   }
 
-  // A. Waitlisted tickets (WL, GNWL, RLWL, PQWL, TQWL, RQWL)
+  // A. Waitlisted tickets (WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL)
   return isHi
     ? [
         {
@@ -384,6 +413,7 @@ export function getContextualQuickRepliesForBooking(
         { label: "मेरा PNR ट्रैक करें", value: "track pnr" },
         { label: "कन्फर्मेशन संभावना जांचें", value: "confirmation chances" },
         { label: "मेरी टिकट स्थिति समझें", value: "understand status" },
+        { label: "सभी WL प्रकारों में अंतर", value: "compare wl types" },
         { label: "मुझे क्या करना चाहिए?", value: "what should i do" },
         { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
       ]
@@ -396,6 +426,7 @@ export function getContextualQuickRepliesForBooking(
         { label: "Track My PNR", value: "track pnr" },
         { label: "Check Confirmation Chances", value: "confirmation chances" },
         { label: "Understand My Ticket Status", value: "understand status" },
+        { label: "Compare WL Types", value: "compare wl types" },
         { label: "What Should I Do?", value: "what should i do" },
         { label: "Enter Another PNR", value: "enter another pnr" },
       ];
@@ -405,14 +436,14 @@ function getAskPnrMessage(language: ChatLanguage): string {
   if (language === "hi") {
     return `**हिंदी चुनी गई है**
 
-कृपया अपना 10-अंकों का PNR नंबर दर्ज करें (या परीक्षण के लिए **0000000001** से **0000000012** चुनें)।
+कृपया अपना 10-अंकों का PNR नंबर दर्ज करें (या परीक्षण के लिए **0000000001** से **0000000016** चुनें)।
 
 • कोई भी वास्तविक PNR नंबर सेव या बाहर भेजा नहीं जाता।`;
   }
 
   return `**English selected**
 
-Enter your 10-digit PNR number below (or pick a sample PNR from **0000000001** to **0000000012**).
+Enter your 10-digit PNR number below (or pick a sample PNR from **0000000001** to **0000000016**).
 
 • Real PNR numbers are never stored or transmitted.`;
 }
@@ -434,18 +465,31 @@ function buildTicketMeaning(
   const isHi = lang === "hi";
 
   if (booking.isFullyWaitlistedAfterChart) {
+    const isCounter = booking.ticketType === "Counter Ticket";
     return {
       bullets: isHi
-        ? [
-            "चार्ट तैयार हो चुका है और यह **ई-टिकट पूरी तरह वेटलिस्ट** रह गया है।",
-            "नियमों के अनुसार यह ई-टिकट **अपने आप रद्द** हो जाता है — इसके साथ यात्रा की अनुमति नहीं होती।",
-            "कृपया तुरंत वैकल्पिक ट्रेन देखें और IRCTC पर रिफंड स्थिति जांचें।",
-          ]
-        : [
-            "The reservation chart is **prepared**, and this **e-ticket remains fully waitlisted**.",
-            "Waitlisted e-tickets are **automatically cancelled** after charting and are **not valid for travel**.",
-            "Explore alternative trains right away and review refund timelines.",
-          ],
+        ? isCounter
+          ? [
+              "चार्ट तैयार हो चुका है और यह **काउंटर टिकट (PRS) पूरी तरह वेटलिस्ट** रह गया है।",
+              "ऑनलाइन ई-टिकट के विपरीत, **काउंटर टिकट अपने आप रद्द नहीं होता** — रेलवे काउंटर/TTE के आधिकारिक नियम अलग हैं।",
+              "यात्रा या रद्दीकरण से पहले PRS काउंटर या आधिकारिक रेलवे नियमों से स्थिति की पुष्टि करें।",
+            ]
+          : [
+              "चार्ट तैयार हो चुका है और यह **ई-टिकट पूरी तरह वेटलिस्ट** रह गया है।",
+              "नियमों के अनुसार यह ई-टिकट **अपने आप रद्द** हो जाता है — इसके साथ यात्रा की अनुमति नहीं होती।",
+              "कृपया तुरंत वैकल्पिक ट्रेन देखें और IRCTC पर रिफंड स्थिति जांचें।",
+            ]
+        : isCounter
+          ? [
+              "The reservation chart is **prepared**, and this **Counter Ticket (PRS) remains fully waitlisted**.",
+              "Unlike e-tickets, **counter tickets do NOT auto-cancel online** — boarding and refund rules differ.",
+              "Verify official PRS counter cancellation and boarding rules with railway staff/TTE before taking action.",
+            ]
+          : [
+              "The reservation chart is **prepared**, and this **e-ticket remains fully waitlisted**.",
+              "Waitlisted e-tickets are **automatically cancelled** after charting and are **not valid for travel**.",
+              "Explore alternative trains right away and review refund timelines.",
+            ],
       knowMore: {
         title: isHi
           ? "ई-टिकट बनाम काउंटर टिकट और REGRET नियम"
@@ -556,16 +600,29 @@ function buildTicketMeaning(
   }
 
   if (booking.statusCode === "MIXED") {
+    const isChartPrepared = booking.chartStatus === "prepared";
     return {
       bullets: isHi
         ? [
-            "इस PNR में यात्रियों की स्थिति **मिश्रित (Mixed)** है — हर यात्री की स्थिति अलग है।",
-            "कृपया नीचे **यात्री-वार स्थिति** देखें (कम से कम 1 यात्री कन्फर्म और अन्य RAC/WL हैं)।",
-            "यात्रा पात्रता टिकट के प्रकार (**ई-टिकट बनाम काउंटर टिकट**) और चार्ट की स्थिति पर निर्भर करती है — यात्रा से पहले आधिकारिक रेलवे नियम अवश्य जांचें।",
+            "इस PNR में यात्रियों की स्थिति **मिश्रित (Mixed)** है — कुछ यात्री कन्फर्म हैं और कुछ RAC/वेटलिस्ट में हैं।",
+            ...(isChartPrepared
+              ? [
+                  "**रिजर्वेशन चार्ट तैयार है:** आप अभी खाली सीटें और अगले स्टेशनों पर खाली होने वाली सीटें देख सकते हैं ताकि **TTE से बात करके** सीट मिल सके।",
+                ]
+              : [
+                  "चार्ट अभी तैयार नहीं हुआ है; चार्ट बनने (~4 घंटे पहले) पर स्टेशन-वार खाली बर्थ की स्थिति उपलब्ध होगी।",
+                ]),
+            "यात्रा पात्रता टिकट के प्रकार (**ई-टिकट बनाम काउंटर टिकट**) और चार्ट स्थिति पर निर्भर करती है — यात्रा से पहले आधिकारिक रेलवे नियम अवश्य जांचें।",
           ]
         : [
-            "This PNR has **Mixed passenger statuses** — individual passengers hold different statuses.",
-            "Check the **passenger-level status** breakdown below (not every passenger has a confirmed berth).",
+            "This PNR has **Mixed passenger statuses** — some passengers are confirmed while others remain RAC or waitlisted.",
+            ...(isChartPrepared
+              ? [
+                  "**Reservation chart is prepared:** Check **vacant berths** and **seats becoming vacant at upcoming stations** so you can consult the **TTE** for allotment.",
+                ]
+              : [
+                  "Chart is not prepared yet; station-wise vacant berths become visible once charting completes (~4 hrs before departure).",
+                ]),
             "Travel eligibility for mixed bookings depends on **ticket type (e-ticket vs counter ticket)** and final chart status — verify with official railway rules before boarding.",
           ],
       knowMore: {
@@ -587,23 +644,27 @@ function buildTicketMeaning(
     };
   }
 
-  // Waitlisted quotas: WL, GNWL, RLWL, PQWL, TQWL, RQWL
+  // Waitlisted quotas: WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL
   const quotaExplanationEn: Record<string, string> = {
-    GNWL: "GNWL (General Waiting List) applies to passengers boarding at or near the train's origin and usually moves faster than remote quotas.",
+    GNWL: "GNWL (General Waiting List — sometimes referred to as GLWL) applies to passengers boarding at or near the train's origin and usually moves faster than remote/pooled quotas.",
     WL: "WL (Waiting List) means no berth or RAC seat is assigned yet; movement depends on cancellations before chart preparation.",
-    RLWL: "RLWL (Remote Location Waiting List) is issued for intermediate stations and depends on cancellations within that specific remote quota.",
-    PQWL: "PQWL (Pooled Quota Waiting List) shares a pooled quota across multiple intermediate stations and has limited confirmation movement.",
-    TQWL: "TQWL (Tatkal Waiting List) applies to Tatkal bookings; Tatkal WL tickets generally confirm only against Tatkal cancellations and do not pass through RAC.",
+    RLWL: "RLWL (Remote Location Waiting List) is issued for major intermediate stations and depends on cancellations within that remote station's separate quota.",
+    RLGN: "RLGN (Remote Location General Waiting List) occurs when remote-location bookings fall under general waiting list allocation; it differs from pooled quotas and relies on remote quota releases.",
+    PQWL: "PQWL (Pooled Quota Waiting List) shares a pooled quota across multiple intermediate stations and generally has slower confirmation movement.",
+    TQWL: "TQWL (Tatkal Waiting List, formerly CKWL) applies to Tatkal bookings; Tatkal WL tickets confirm only against Tatkal cancellations and do not pass through RAC.",
     RQWL: "RQWL (Request Waiting List) is created when no general, remote, or pooled quota applies between two stations.",
+    RSWL: "RSWL (Roadside Station Waiting List) is issued for roadside stations near the train's origin and depends on unutilized origin/roadside quota releases.",
   };
 
   const quotaExplanationHi: Record<string, string> = {
-    GNWL: "GNWL (General Waiting List) शुरुआती स्टेशनों से बुकिंग पर मिलता है और अन्य कोटा की तुलना में तेज़ी से आगे बढ़ता है।",
+    GNWL: "GNWL (General Waiting List — जिसे कभी-कभी GLWL भी कहा जाता है) शुरुआती स्टेशनों से बुकिंग पर मिलता है और अन्य कोटा की तुलना में तेज़ी से आगे बढ़ता है।",
     WL: "WL (Waiting List) का अर्थ है कि अभी कोई बर्थ या RAC सीट नहीं मिली है; यह रद्द होने वाले टिकटों पर निर्भर करता है।",
-    RLWL: "RLWL (Remote Location Waiting List) मध्यवर्ती बड़े स्टेशनों के लिए होता है और उसी कोटा के रद्दीकरण पर निर्भर करता है।",
+    RLWL: "RLWL (Remote Location Waiting List) मध्यवर्ती बड़े स्टेशनों के लिए होता है और उसी स्टेशन के कोटा रद्दीकरण पर निर्भर करता है।",
+    RLGN: "RLGN (Remote Location General Waiting List) दूरस्थ स्टेशन बुकिंग पर लागू होता है और रिमोट कोटा रिलीज़ पर निर्भर करता है।",
     PQWL: "PQWL (Pooled Quota Waiting List) कई छोटे स्टेशनों का साझा कोटा होता है, जिसमें कन्फर्मेशन की गति सीमित रहती है।",
-    TQWL: "TQWL (Tatkal Waiting List) तत्काल कोटा की प्रतीक्षा सूची है; यह आम तौर पर RAC में नहीं जाती और केवल तत्काल रद्दीकरण पर ही कन्फर्म होती है।",
+    TQWL: "TQWL (Tatkal Waiting List, पूर्व नाम CKWL) तत्काल कोटा की प्रतीक्षा सूची है; यह RAC में नहीं जाती और केवल तत्काल रद्दीकरण पर ही कन्फर्म होती है।",
     RQWL: "RQWL (Request Waiting List) तब जारी होता है जब मार्ग के बीच सामान्य, रिमोट या पूल्ड कोटा लागू नहीं होता।",
+    RSWL: "RSWL (Roadside Station Waiting List) शुरुआती स्टेशन के पास वाले रोडसाइड स्टेशनों के लिए जारी होता है।",
   };
 
   const isCounter = booking.ticketType === "Counter Ticket";
@@ -701,6 +762,10 @@ function buildTicketTurnResult(
 ): ChatTurnResult {
   const { bullets, knowMore } = buildTicketMeaning(booking, lang);
   const replyText = formatBookingReplyText(booking, bullets, lang);
+  const chartPreview =
+    booking.statusCode === "MIXED" && booking.chartStatus === "prepared"
+      ? mockRailwayRepository.getReservationChart(booking)
+      : undefined;
 
   return {
     nextState: {
@@ -716,6 +781,7 @@ function buildTicketTurnResult(
       title: lang === "hi" ? "आपका टिकट विवरण" : "Your Ticket Details",
       meaningTitle: lang === "hi" ? "इसका क्या अर्थ है" : "What this means",
       meaningBullets: bullets,
+      chartPreview,
       knowMore,
       externalLink: booking.isFullyWaitlistedAfterChart
         ? {
@@ -735,13 +801,13 @@ function getUnknownPnrMessage(language: ChatLanguage): string {
   if (language === "hi") {
     return `यह 10-अंकों का PNR हमारे डेमो डेटासेट में नहीं है।
 
-• इस प्रोटोटाइप में केवल डेमो PNR (**0000000001** से **0000000012**) समर्थित हैं।
+• इस प्रोटोटाइप में केवल डेमो PNR (**0000000001** से **0000000016**) समर्थित हैं।
 • आपकी गोपनीयता के लिए आपका कोई वास्तविक PNR सेव या भेजा नहीं गया है।`;
   }
 
   return `That 10-digit PNR is not in our demonstration dataset.
 
-• Only demo PNRs (**0000000001** to **0000000012**) are supported in Phase 1.1.
+• Only demo PNRs (**0000000001** to **0000000016**) are supported in Phase 1.1.
 • For your privacy, no real PNR numbers are stored or transmitted.`;
 }
 
@@ -764,7 +830,7 @@ function getHelpMessage(language: ChatLanguage | null): string {
     return `**RailSaathi Help (Phase 1.1 Web Prototype)**
 
 • **Select Language:** Choose English (1) or हिंदी (2).
-• **Test Demo PNRs:** Enter **0000000001** through **0000000012** to explore WL, GNWL, RLWL, PQWL, TQWL, RQWL, RAC, CNF, Mixed, Charted WL, Cancelled, and Retrieval Error scenarios.
+• **Test Demo PNRs:** Enter **0000000001** through **0000000016** to explore WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL, RAC, CNF, Mixed (chart not prepared & chart prepared), Charted WL (e-ticket & counter), Cancelled, and Retrieval Error scenarios.
 • **Contextual Actions:** Use buttons under each ticket to find alternatives, check confirmation guidance, preview tracking, view mock charts, or set a foreground arrival reminder.
 • **Navigation:** Use Main Menu, View Ticket Details, Enter Another PNR, Change Language, or Restart anytime.
 
@@ -775,7 +841,7 @@ function getHelpMessage(language: ChatLanguage | null): string {
     return `**रेलसाथी सहायता (Phase 1.1 वेब प्रोटोटाइप)**
 
 • **भाषा चुनें:** English (1) या हिंदी (2) चुनें।
-• **डेमो PNR जांचें:** **0000000001** से **0000000012** दर्ज करके GNWL, WL, RAC, CNF, RLWL, PQWL, TQWL, RQWL, मिश्रित और रद्द टिकट देखें।
+• **डेमो PNR जांचें:** **0000000001** से **0000000016** दर्ज करके GNWL, WL, RAC, CNF, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL, मिश्रित (चार्ट के पहले/बाद) और रद्द टिकट देखें।
 • **त्वरित विकल्प:** टिकट कार्ड के नीचे दिए बटनों से वैकल्पिक ट्रेनें, कन्फर्मेशन जानकारी, ट्रेन ट्रैकिंग झलक, चार्ट और आगमन रिमाइंडर देखें।
 • **नेविगेशन:** कभी भी मुख्य मेनू, दूसरा PNR, भाषा बदलें या फिर से शुरू करें चुनें।
 
@@ -786,7 +852,7 @@ function getHelpMessage(language: ChatLanguage | null): string {
 
 • Tap **English** (or send **1**) for English
 • Tap **हिंदी** (or send **2**) for हिंदी
-• Test demo PNRs **0000000001** – **0000000012**
+• Test demo PNRs **0000000001** – **0000000016**
 • All railway data shown is simulated for demonstration only.`;
 }
 
@@ -909,12 +975,18 @@ export function buildAlternativesResultsTurn(
   state: ChatState,
   booking: MockBookingRecord,
   prefs: AlternativePreferences,
-  lang: ChatLanguage
+  lang: ChatLanguage,
+  customAlternatives?: AlternativeJourneyOption[]
 ): ChatTurnResult {
   const isHi = lang === "hi";
-  const allOptions = mockRailwayRepository.getAlternativesForBooking(booking);
-  const filtered = filterAlternativesByPreferences(allOptions, prefs);
-  const alternatives = filtered.length > 0 ? filtered : allOptions.slice(0, 3);
+  let alternatives: AlternativeJourneyOption[];
+  if (customAlternatives && customAlternatives.length > 0) {
+    alternatives = customAlternatives;
+  } else {
+    const allOptions = mockRailwayRepository.getAlternativesForBooking(booking);
+    const filtered = filterAlternativesByPreferences(allOptions, prefs);
+    alternatives = filtered.length > 0 ? filtered : allOptions.slice(0, 3);
+  }
 
   const replyText = isHi
     ? `**वैकल्पिक यात्रा विकल्प**
@@ -1176,19 +1248,28 @@ function buildReservationChartTurn(
   const isHi = lang === "hi";
   const chart = mockRailwayRepository.getReservationChart(booking);
   const statusText = getChartStatusLabel(chart.chartStatus, lang);
+  const vacantList = chart.vacantBerthDetails ?? [];
+  const vacantNowCount = vacantList.filter(
+    (v) => v.availabilityKind === "vacant_now"
+  ).length;
+  const vacantLaterCount = vacantList.filter(
+    (v) => v.availabilityKind === "vacant_later"
+  ).length;
 
   const replyText = isHi
-    ? `**रिजर्वेशन चार्ट**
+    ? `**रिजर्वेशन चार्ट और खाली सीटें**
 
 • **ट्रेन:** ${booking.trainNumber} ${booking.trainNameHi}
 • **चार्ट स्थिति:** ${statusText}
 • **मार्ग खंड:** ${chart.boardingStation} → ${chart.destinationStation}
+• **खाली बर्थ:** ${vacantNowCount} अभी खाली • ${vacantLaterCount} अगले स्टेशनों पर खाली होंगी (TTE से संपर्क करें)
 • **गोपनीयता:** कोई यात्री नाम नहीं दिखाया गया है; लाइव चार्ट के लिए आधिकारिक IRCTC वेबसाइट देखें।`
-    : `**Reservation Chart**
+    : `**Reservation Chart & Vacant Berths**
 
 • **Train:** ${booking.trainNumber} ${booking.trainName}
 • **Chart Status:** ${statusText}
 • **Segment:** ${chart.boardingStation} → ${chart.destinationStation}
+• **Vacant Berths:** ${vacantNowCount} vacant from boarding • ${vacantLaterCount} becoming vacant at upcoming stations (consult TTE)
 • **Privacy:** No real passenger names are shown. Live charts can be checked on the official IRCTC charts portal.`;
 
   return {
@@ -1198,7 +1279,9 @@ function buildReservationChartTurn(
       kind: "reservation_chart",
       booking,
       chart,
-      title: isHi ? "रिजर्वेशन चार्ट" : "Reservation Chart",
+      title: isHi
+        ? "रिजर्वेशन चार्ट और खाली बर्थ (TTE मार्गदर्शन)"
+        : "Reservation Chart & Station-Wise Vacant Berths",
     },
     quickReplies: [
       {
@@ -1220,6 +1303,7 @@ function buildContextualSubActionTurn(
   intent:
     | "understand_status"
     | "understand_rac"
+    | "compare_wl_types"
     | "what_should_i_do"
     | "refund_process"
     | "cancellation_status"
@@ -1227,6 +1311,57 @@ function buildContextualSubActionTurn(
     | "journey_details"
 ): ChatTurnResult {
   const isHi = lang === "hi";
+
+  if (intent === "compare_wl_types") {
+    const bullets = isHi
+      ? [
+          "**GNWL (General Waiting List — अक्सर GLWL भी कहा जाता है):** शुरुआती या मुख्य स्टेशनों की बुकिंग के लिए; सामान्यतः सबसे बड़ा कोटा।",
+          "**RLWL (Remote Location Waiting List):** बीच के प्रमुख स्टेशनों के लिए अलग कोटा; केवल उसी स्टेशन के रद्दीकरण पर निर्भर।",
+          "**RLGN (Remote Location General WL):** रिमोट लोकेशन बुकिंग जब सामान्य कोटा संरचना में आती है।",
+          "**PQWL (Pooled Quota Waiting List):** कई छोटे मध्यवर्ती स्टेशनों का साझा कोटा; सीमित गति।",
+          "**TQWL (Tatkal WL — पुराना नाम CKWL):** तत्काल बुकिंग का WL; यह RAC में नहीं जाता और केवल तत्काल रद्दीकरण पर कन्फर्म होता है।",
+          "**RSWL (Roadside Station WL):** शुरुआती स्टेशन के पास वाले रोडसाइड स्टेशनों का कोटा।",
+          "**RQWL (Request WL):** जब दो स्टेशनों के बीच कोई मानक कोटा लागू न हो।",
+          "**REGRET:** यह टिकट स्थिति नहीं है — यह उपलब्धता परिणाम है कि उस ट्रेन/श्रेणी में अब WL बुकिंग भी बंद है।",
+        ]
+      : [
+          "**GNWL (General Waiting List — often called GLWL):** Issued for origin or major originating stations; draws from the primary quota.",
+          "**RLWL (Remote Location Waiting List):** Issued for major intermediate stations; depends only on cancellations within that remote quota.",
+          "**RLGN (Remote Location General WL):** Remote-location waiting list tied to general allocation rules rather than pooled quota.",
+          "**PQWL (Pooled Quota Waiting List):** Shared across several small/intermediate stations; usually moves slower than GNWL.",
+          "**TQWL (Tatkal Waiting List — formerly CKWL):** For Tatkal tickets; does not pass through RAC and confirms only on Tatkal cancellations.",
+          "**RSWL (Roadside Station Waiting List):** Issued for roadside stations near the train's origin.",
+          "**RQWL (Request Waiting List):** Issued when no general, remote, or pooled quota exists between two stations.",
+          "**REGRET:** Not an issued ticket status — an availability result meaning even waitlist bookings are closed.",
+        ];
+
+    return {
+      nextState: { ...state, step: "subview" },
+      replyText: [
+        isHi ? "**भारतीय रेल के सभी WL प्रकारों में अंतर**" : "**Waiting List Types Explained (GNWL, RLWL, PQWL, TQWL, RSWL, RQWL)**",
+        ...bullets.map((b) => `• ${b}`),
+      ].join("\n"),
+      card: {
+        kind: "status_explanation",
+        title: isHi
+          ? "सभी वेटिंग लिस्ट (WL) प्रकारों में अंतर"
+          : "Waiting List (WL) Types Comparison",
+        tone: booking.colorTone,
+        badgeText: booking.statusCode,
+        bullets,
+      },
+      quickReplies: [
+        {
+          label: isHi
+            ? "वैकल्पिक ट्रेनें खोजें"
+            : "Find Alternative Trains and Routes",
+          value: "find alternatives",
+          prominent: true,
+        },
+        ...getAllNavigationQuickReplies(lang, true),
+      ],
+    };
+  }
 
   if (intent === "coach_berth") {
     const coachLines = booking.passengers.map((p) =>
@@ -1718,9 +1853,23 @@ export function processChatInput(
 
     if (
       normalized === "reservation chart" ||
-      normalized === "view reservation chart"
+      normalized === "view reservation chart" ||
+      normalized === "vacant seats" ||
+      normalized === "see vacant seats"
     ) {
       return buildReservationChartTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (
+      normalized === "compare wl types" ||
+      normalized === "wl types"
+    ) {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "compare_wl_types"
+      );
     }
 
     if (

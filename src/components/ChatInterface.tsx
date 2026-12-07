@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChatCardRenderer, FormattedText } from "@/components/ChatCards";
-import { DEMO_PNR_CATALOG, mockRailwayRepository } from "@/lib/mockRailwayData";
+import {
+  DEMO_PNR_CATALOG,
+  mockRailwayRepository,
+  type AlternativeJourneyOption,
+} from "@/lib/mockRailwayData";
 import {
   BILINGUAL_WELCOME_MESSAGE,
   buildAlternativesResultsTurn,
@@ -122,6 +126,50 @@ export function ChatInterface() {
     setQuickReplies(result.quickReplies);
   };
 
+  async function fetchAndShowAlternatives(
+    prefs: AlternativePreferences,
+    userLabel: string
+  ) {
+    if (!chatState.activePnr || isLoading) return;
+    const lookup = mockRailwayRepository.lookupPnr(chatState.activePnr);
+    if (lookup.kind !== "found") return;
+
+    setIsLoading(true);
+    let serverAlternatives: AlternativeJourneyOption[] | undefined;
+    try {
+      const response = await fetch("/api/alternatives", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pnr: chatState.activePnr,
+          preferences: prefs,
+        }),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as {
+          alternatives?: AlternativeJourneyOption[];
+        };
+        if (Array.isArray(data.alternatives) && data.alternatives.length > 0) {
+          serverAlternatives = data.alternatives;
+        }
+      }
+    } catch {
+      // Fall back cleanly to local deterministic dataset when offline.
+    } finally {
+      setIsLoading(false);
+    }
+
+    const result = buildAlternativesResultsTurn(
+      chatState,
+      lookup.booking,
+      prefs,
+      chatState.language ?? "en",
+      serverAlternatives
+    );
+    applyTurnResult(userLabel, result, formatCurrentTime());
+    inputRef.current?.focus();
+  }
+
   function handleSendMessage(rawText: string, displayLabel?: string) {
     const trimmed = rawText.trim();
     if (!trimmed || isLoading) {
@@ -130,6 +178,19 @@ export function ChatInterface() {
 
     setShowDemoPnrDrawer(false);
     setInputValue("");
+
+    const normalized = trimmed.toLowerCase().replace(/[.!?]+$/, "");
+    if (
+      chatState.activePnr &&
+      (normalized === "show alternatives" ||
+        normalized === "show matching alternatives")
+    ) {
+      void fetchAndShowAlternatives(
+        chatState.alternativePrefs,
+        displayLabel ?? trimmed
+      );
+      return;
+    }
 
     const isPnrLookup =
       chatState.step !== "awaiting_language" && /^\d{10}$/.test(trimmed);
@@ -159,20 +220,10 @@ export function ChatInterface() {
   }
 
   function handleSubmitPreferences(prefs: AlternativePreferences) {
-    if (!chatState.activePnr || isLoading) return;
-    const lookup = mockRailwayRepository.lookupPnr(chatState.activePnr);
-    if (lookup.kind !== "found") return;
-
-    const result = buildAlternativesResultsTurn(
-      chatState,
-      lookup.booking,
-      prefs,
-      chatState.language ?? "en"
-    );
     const userLabel = isHindi
       ? "प्राथमिकताएं लागू कर विकल्प दिखाएं"
       : "Show Matching Alternatives";
-    applyTurnResult(userLabel, result, formatCurrentTime());
+    void fetchAndShowAlternatives(prefs, userLabel);
   }
 
   function handleSelectReminderMinutes(minutes: 15 | 30) {
@@ -268,7 +319,7 @@ export function ChatInterface() {
                 aria-expanded={showDemoPnrDrawer}
                 className="cursor-pointer rounded-lg border border-[#F59E0B]/50 bg-[#0B2418] px-2.5 py-1.5 text-[11px] font-bold text-[#FCD34D] transition hover:bg-[#1C4D35]"
               >
-                {isHindi ? "12 डेमो PNR" : "Demo PNRs (12)"}
+                {isHindi ? "16 डेमो PNR" : "Demo PNRs (16)"}
               </button>
             ) : null}
           </div>
@@ -357,8 +408,8 @@ export function ChatInterface() {
           </span>
           <span className="text-[11px] font-medium text-[#92400E]">
             {isHindi
-              ? "डेमो PNR: 0000000001–0000000012 • आधिकारिक IRCTC नहीं"
-              : "Demo PNRs: 0000000001–0000000012 • Not official IRCTC"}
+              ? "डेमो PNR: 0000000001–0000000016 • आधिकारिक IRCTC नहीं"
+              : "Demo PNRs: 0000000001–0000000016 • Not official IRCTC"}
           </span>
         </div>
 
@@ -436,6 +487,7 @@ export function ChatInterface() {
                       language={activeLang ?? "en"}
                       onSubmitPreferences={handleSubmitPreferences}
                       onSelectReminderMinutes={handleSelectReminderMinutes}
+                      onQuickAction={handleSendMessage}
                     />
                   ) : isUser ? (
                     <p className="break-words whitespace-pre-line text-sm leading-relaxed">
