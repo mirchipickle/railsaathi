@@ -81,7 +81,7 @@ export interface LandingCopy {
 export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
   en: {
     logoSubtitle: "Ticket Companion",
-    bannerBadge: "Educational Prototype • Phase 1",
+    bannerBadge: "Educational Prototype • Phase 1.1",
     bannerText:
       "Conversational web prototype using simulated railway data — not an official WhatsApp or IRCTC service.",
     nav: {
@@ -93,11 +93,11 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     hero: {
       badgePrimary: "Bilingual Conversational Web App",
-      badgeSecondary: "Phase 1 • Demo Mode",
+      badgeSecondary: "Phase 1.1 • Demo Mode",
       headlineLine1: "Less uncertainty.",
       headlineLine2: "Better travel decisions.",
       intro:
-        "RailSaathi is a bilingual English and Hindi conversational web assistant for Indian railway passengers holding waitlisted (WL) and RAC tickets. Understand your ticket status clearly and decide what to do next in a familiar chat interface.",
+        "RailSaathi is a bilingual English and Hindi conversational web assistant for Indian railway passengers. Inspect WL, RLWL, PQWL, TQWL, RQWL, RAC, CNF, and mixed-status tickets in compact cards and explore simulated alternatives clearly.",
       disclaimer:
         "This is an educational conversational web prototype using simulated railway data, not an official WhatsApp or IRCTC service.",
       primaryCta: "Start Chat",
@@ -105,52 +105,52 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     preview: {
       title: "RailSaathi Web Chat Preview",
-      subtitle: "Illustrative Phase 1 conversation",
+      subtitle: "Illustrative Phase 1.1 conversation",
       badge: "Demo Data",
       userGreeting: "English (1)",
       botMenu:
-        "Please enter a 10-digit PNR number (for example, demo PNR 0000000001).",
+        "Enter a 10-digit PNR number (demo PNRs: 0000000001 to 0000000012).",
       userChoice: "0000000001",
       botReply:
-        "Train 12952 (Demo) • Status: WL 14\n14 passengers ahead in this simulated queue. Final berth allotment happens at chart preparation.",
+        "12760 Charminar Express (HYB → MAS) • 3A\nBooking: GNWL 25 | Current: GNWL 12\nYour waiting list position improved. Tap Find Alternatives or Track My PNR.",
     },
     benefitsSection: {
       eyebrow: "Why RailSaathi",
       heading: "Built around three passenger needs",
       subheading:
-        "Designed to reduce waitlisted travel stress, eliminate repeated manual checking, and clarify backup options in simple language.",
+        "Designed to reduce waitlisted travel stress, clarify ticket statuses in concise bullet cards, and surface backup options in simple language.",
       items: [
         {
           id: "understand",
           title: "Understand your ticket",
-          status: "Demo WL explanation live in Phase 1",
+          status: "12 demo PNR scenarios live in Phase 1.1",
           description:
-            "Clear, jargon-free explanations of waitlisted (WL) and RAC ticket status in English and Hindi so you know where you stand.",
+            "Clear, jargon-free explanations of WL, GNWL, RLWL, PQWL, TQWL, RQWL, RAC, CNF, and mixed bookings in English and Hindi.",
         },
         {
           id: "informed",
           title: "Stay informed",
-          status: "Coming in a later phase",
+          status: "Foreground reminder & tracking previews ready",
           description:
-            "Simulated ticket-status tracking and timely journey milestone reminders before chart preparation.",
+            "Simulated PNR/train tracking previews, mock reservation chart status, and 15/30-minute foreground arrival reminder preferences.",
         },
         {
           id: "alternatives",
           title: "Explore alternatives",
-          status: "Coming in a later phase",
+          status: "Simulated alternative discovery live in Phase 1.1",
           description:
-            "Backup suggestions across nearby boarding stations, alternative trains, travel classes, and nearby dates before it gets too late.",
+            "Preference-based backup trains across classes, nearby stations, alternate dates, and connecting routes with side-by-side comparison.",
         },
       ],
     },
     testingSection: {
-      eyebrow: "Try Phase 1 Now",
+      eyebrow: "Try Phase 1.1 Now",
       heading: "How to try the RailSaathi web chat",
       intro:
-        "Click Start Chat to open the WhatsApp-inspired conversational web interface directly in your browser. No external messaging setup or Twilio credentials are required.",
+        "Click Start Chat to open the conversational web interface directly in your browser. Explore all 12 simulated PNR scenarios with no external setup required.",
       noticeTitle: "Simulated Railway Data Only",
       noticeBody:
-        "This educational prototype does not connect to IRCTC, live railway APIs, or WhatsApp. Real PNR numbers are never stored or transmitted—only demonstration PNR 0000000001 is supported in Phase 1.",
+        "This educational prototype does not connect to IRCTC, live railway APIs, or WhatsApp. Real PNR numbers are never stored or transmitted—only demonstration PNRs 0000000001 to 0000000012 are supported.",
       commandsTitle: "What you can try inside /chat",
       commands: [
         {
@@ -159,40 +159,40 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
             "Select your preferred conversation language using buttons or by typing 1 or 2.",
         },
         {
-          command: "0000000001",
+          command: "0000000001 – 0000000012",
           result:
-            "Displays a clearly labelled sample waitlisted ticket (WL 14) and a plain-language explanation.",
+            "Inspect 12 simulated scenarios: GNWL 12, WL 25, RAC 4, charted WL e-ticket, CNF, mixed statuses, retrieval error, RLWL, PQWL, TQWL, CAN, and RQWL.",
         },
         {
-          command: "Help",
+          command: "Find Alternatives",
           result:
-            "Shows step-by-step guidance in your chosen language without losing your place.",
+            "Select travel flexibility preferences, compare simulated routes, and open IRCTC to book.",
         },
         {
-          command: "Change Language / Restart",
+          command: "Track / Chart / Reminder",
           result:
-            "Switch between English and हिंदी anytime or start a fresh conversation.",
+            "Preview simulated tracking, view mock reservation charts, or test a 15/30-min foreground arrival reminder.",
         },
       ],
       tryNowCta: "Start Chat Now",
       fallbackNotePrefix:
         "Leading zeros are preserved during 10-digit PNR validation — try entering ",
-      fallbackNoteSuffix: " inside the chat.",
+      fallbackNoteSuffix: " (or 0000000001–0000000012) inside the chat.",
     },
     roadmapSection: {
       heading: "Development Scope & Next Phases",
       subheading:
-        "We are building RailSaathi step by step so each layer is tested and reliable.",
+        "We are building RailSaathi step by step so each layer is tested, transparent, and reliable.",
       groups: [
         {
-          phase: "Phase 1 (Current)",
+          phase: "Phase 1.1 (Current)",
           state: "Live Now",
           isCurrent: true,
           items: [
-            "Mobile-first WhatsApp-inspired web chat interface (/chat)",
-            "Bilingual English & हिंदी onboarding (buttons or 1 / 2 input)",
-            "String-safe 10-digit PNR validation with demo PNR 0000000001",
-            "Working Help, Change Language, and Restart Conversation actions",
+            "Compact color-coded ticket cards (Green CNF, Blue RAC, Amber WL, Red CAN/Charted WL)",
+            "12 simulated PNR scenarios (0000000001–0000000012) & status-driven quick actions",
+            "Conversational alternative discovery, flexibility preferences, and side-by-side comparison",
+            "Honest confirmation-chance guardrails, simulated tracking/chart previews & 15/30m foreground reminder",
           ],
         },
         {
@@ -200,23 +200,23 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
           state: "Planned",
           isCurrent: false,
           items: [
-            "Persistent sessions & language preferences with Supabase",
-            "Expanded simulated PNR scenarios (RAC, confirmed, high WL)",
-            "Journey milestone reminders & simulated status-change alerts",
-            "Simulated alternative trains, nearby stations, classes, and dates",
+            "Phase 2: Persistent sessions, preferences & PNR records in Supabase",
+            "Phase 3: Authorized live railway data, real-time tracking & background notifications",
+            "Phase 4: Historical confirmation probability modeling & full alternative recommendations",
+            "Verified passenger alert channels with explicit user opt-in",
           ],
         },
       ],
     },
     footer: {
       prototypeNote:
-        "RailSaathi Phase 1 • Conversational web prototype using simulated railway data. Not an official WhatsApp or IRCTC service.",
+        "RailSaathi Phase 1.1 • Conversational web prototype using simulated railway data. Not an official WhatsApp or IRCTC service.",
       healthLabel: "Health endpoint:",
     },
   },
   hi: {
     logoSubtitle: "रेल टिकट साथी",
-    bannerBadge: "शैक्षणिक प्रोटोटाइप • Phase 1",
+    bannerBadge: "शैक्षणिक प्रोटोटाइप • Phase 1.1",
     bannerText:
       "डेमो रेलवे डेटा पर आधारित संवादात्मक वेब प्रोटोटाइप — आधिकारिक WhatsApp या IRCTC सेवा नहीं।",
     nav: {
@@ -228,11 +228,11 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     hero: {
       badgePrimary: "द्विभाषी संवादात्मक वेब ऐप",
-      badgeSecondary: "Phase 1 • डेमो मोड",
+      badgeSecondary: "Phase 1.1 • डेमो मोड",
       headlineLine1: "कम अनिश्चितता।",
       headlineLine2: "बेहतर यात्रा निर्णय।",
       intro:
-        "रेलसाथी वेटिंग लिस्ट (WL) और RAC टिकट वाले भारतीय रेल यात्रियों के लिए एक द्विभाषी (English और हिंदी) संवादात्मक वेब सहायक है। एक परिचित चैट अनुभव में अपनी टिकट स्थिति को स्पष्ट रूप से समझें और अगला सही कदम तय करें।",
+        "रेलसाथी भारतीय रेल यात्रियों के लिए एक द्विभाषी (English और हिंदी) संवादात्मक वेब सहायक है। कॉम्पैक्ट कार्ड में WL, RLWL, PQWL, TQWL, RQWL, RAC, CNF और मिश्रित टिकट स्थिति समझें और डेमो वैकल्पिक ट्रेनें खोजें।",
       disclaimer:
         "यह डेमो रेलवे डेटा का उपयोग करने वाला एक शैक्षणिक संवादात्मक वेब प्रोटोटाइप है, कोई आधिकारिक WhatsApp या IRCTC सेवा नहीं।",
       primaryCta: "चैट शुरू करें",
@@ -240,52 +240,52 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     preview: {
       title: "रेलसाथी वेब चैट प्रीव्यू",
-      subtitle: "Phase 1 चैट प्रवाह का उदाहरण",
+      subtitle: "Phase 1.1 चैट प्रवाह का उदाहरण",
       badge: "डेमो डेटा",
       userGreeting: "हिंदी (2)",
       botMenu:
-        "कृपया अपना 10-अंकों का PNR नंबर दर्ज करें (उदाहरण: डेमो PNR 0000000001)।",
+        "10-अंकों का PNR दर्ज करें (डेमो PNR: 0000000001 से 0000000012)।",
       userChoice: "0000000001",
       botReply:
-        "ट्रेन 12952 (डेमो) • स्थिति: WL 14\nइस डेमो कतार में आपसे पहले 14 यात्री हैं। अंतिम सीट आवंटन चार्ट बनने पर होता है।",
+        "12760 चारमीनार एक्सप्रेस (HYB → MAS) • 3A\nबुकिंग: GNWL 25 | वर्तमान: GNWL 12\nआपकी स्थिति में सुधार हुआ है। वैकल्पिक ट्रेनें देखें।",
     },
     benefitsSection: {
       eyebrow: "रेलसाथी क्यों",
       heading: "यात्रियों की तीन मुख्य जरूरतों के लिए निर्मित",
       subheading:
-        "वेटिंग टिकट की चिंता कम करने, बार-बार जांच से बचाने और सरल भाषा में यात्रा विकल्प समझाने के लिए डिज़ाइन किया गया।",
+        "वेटिंग टिकट की चिंता कम करने, संक्षिप्त बुलेट कार्ड में स्थिति समझाने और बैकअप विकल्प दिखाने के लिए डिज़ाइन किया गया।",
       items: [
         {
           id: "understand",
           title: "अपना टिकट समझें",
-          status: "Phase 1 में डेमो WL व्याख्या लाइव",
+          status: "Phase 1.1 में 12 डेमो PNR परिदृश्य लाइव",
           description:
-            "English और हिंदी में वेटिंग लिस्ट (WL) और RAC टिकट स्थिति की सरल और स्पष्ट व्याख्या, ताकि आप अपनी वास्तविक स्थिति समझ सकें।",
+            "English और हिंदी में WL, GNWL, RLWL, PQWL, TQWL, RQWL, RAC, CNF और मिश्रित बुकिंग की सरल और स्पष्ट व्याख्या।",
         },
         {
           id: "informed",
           title: "समय पर जानकारी पाएं",
-          status: "आगामी चरण में उपलब्ध",
+          status: "रिमाइंडर व ट्रैकिंग झलक उपलब्ध",
           description:
-            "डेमो टिकट स्थिति ट्रैकिंग और चार्ट तैयार होने से पहले समय पर यात्रा अनुस्मारक।",
+            "डेमो ट्रेन/PNR ट्रैकिंग झलक, मॉक रिजर्वेशन चार्ट स्थिति और 15/30-मिनट फोरग्राउंड आगमन रिमाइंडर प्राथमिकता।",
         },
         {
           id: "alternatives",
           title: "बेहतर विकल्प खोजें",
-          status: "आगामी चरण में उपलब्ध",
+          status: "Phase 1.1 में डेमो वैकल्पिक खोज लाइव",
           description:
-            "देरी होने से पहले नजदीकी बोर्डिंग स्टेशनों, वैकल्पिक ट्रेनों, यात्रा श्रेणियों और आसपास की तारीखों के व्यावहारिक सुझाव।",
+            "प्राथमिकताओं के आधार पर अन्य श्रेणियों, नजदीकी स्टेशनों, वैकल्पिक तारीखों और कनेक्टिंग ट्रेनों की तुलना।",
         },
       ],
     },
     testingSection: {
-      eyebrow: "Phase 1 अभी आज़माएं",
+      eyebrow: "Phase 1.1 अभी आज़माएं",
       heading: "रेलसाथी वेब चैट कैसे आज़माएं",
       intro:
-        "सीधे अपने ब्राउज़र में WhatsApp-प्रेरित संवादात्मक वेब इंटरफ़ेस खोलने के लिए 'चैट शुरू करें' पर क्लिक करें। इसके लिए किसी बाहरी मैसेजिंग या Twilio सेटअप की आवश्यकता नहीं है।",
+        "सीधे अपने ब्राउज़र में संवादात्मक वेब इंटरफ़ेस खोलने के लिए 'चैट शुरू करें' पर क्लिक करें। सभी 12 डेमो PNR परिदृश्य बिना किसी बाहरी सेटअप के जांचें।",
       noticeTitle: "केवल डेमो रेलवे डेटा",
       noticeBody:
-        "यह शैक्षणिक प्रोटोटाइप IRCTC, लाइव रेलवे API या WhatsApp से जुड़ा नहीं है। कोई वास्तविक PNR सेव या कहीं भेजा नहीं जाता — Phase 1 में केवल डेमो PNR 0000000001 समर्थित है।",
+        "यह शैक्षणिक प्रोटोटाइप IRCTC, लाइव रेलवे API या WhatsApp से जुड़ा नहीं है। कोई वास्तविक PNR सेव या भेजा नहीं जाता — केवल डेमो PNR 0000000001 से 0000000012 समर्थित हैं।",
       commandsTitle: "/chat में आप क्या आज़मा सकते हैं",
       commands: [
         {
@@ -294,40 +294,40 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
             "बटन दबाकर या 1 / 2 लिखकर अपनी पसंदीदा भाषा चुनें।",
         },
         {
-          command: "0000000001",
+          command: "0000000001 – 0000000012",
           result:
-            "स्पष्ट रूप से लेबल किया गया डेमो वेटिंग टिकट (WL 14) और सरल व्याख्या दिखाता है।",
+            "12 डेमो स्थितियां देखें: GNWL 12, WL 25, RAC 4, चार्ट के बाद WL ई-टिकट, CNF, मिश्रित स्थिति, त्रुटि, RLWL, PQWL, TQWL, CAN व RQWL।",
         },
         {
-          command: "सहायता (Help)",
+          command: "वैकल्पिक ट्रेनें खोजें",
           result:
-            "बिना चैट खोए आपकी चुनी हुई भाषा में उपयोग के निर्देश दिखाता है।",
+            "यात्रा लचीलापन चुनें, डेमो विकल्पों की तुलना करें और बुकिंग के लिए IRCTC खोलें।",
         },
         {
-          command: "भाषा बदलें / फिर से शुरू करें",
+          command: "ट्रैकिंग / चार्ट / रिमाइंडर",
           result:
-            "कभी भी English और हिंदी के बीच स्विच करें या नई बातचीत शुरू करें।",
+            "डेमो ट्रेन ट्रैकिंग झलक, मॉक चार्ट देखें या 15/30 मिनट का फोरग्राउंड अलार्म टेस्ट करें।",
         },
       ],
       tryNowCta: "अभी चैट शुरू करें",
       fallbackNotePrefix:
         "10-अंकों की PNR जांच के दौरान शुरुआती शून्य सुरक्षित रहते हैं — चैट में ",
-      fallbackNoteSuffix: " दर्ज करके देखें।",
+      fallbackNoteSuffix: " (या 0000000001–0000000012) दर्ज करके देखें।",
     },
     roadmapSection: {
       heading: "विकास दायरा और अगले चरण",
       subheading:
-        "हम रेलसाथी को चरणबद्ध तरीके से बना रहे हैं ताकि हर हिस्सा विश्वसनीय और परीक्षित हो।",
+        "हम रेलसाथी को चरणबद्ध तरीके से बना रहे हैं ताकि हर हिस्सा विश्वसनीय, पारदर्शी और परीक्षित हो।",
       groups: [
         {
-          phase: "Phase 1 (वर्तमान)",
+          phase: "Phase 1.1 (वर्तमान)",
           state: "अभी लाइव",
           isCurrent: true,
           items: [
-            "मोबाइल-प्रथम WhatsApp-प्रेरित वेब चैट इंटरफ़ेस (/chat)",
-            "द्विभाषी English और हिंदी ऑनबोर्डिंग (बटन या 1 / 2 इनपुट)",
-            "डेमो PNR 0000000001 के साथ स्ट्रिंग-सुरक्षित 10-अंकों का PNR सत्यापन",
-            "काम करने वाले Help, Change Language और Restart विकल्प",
+            "रंग-कोडित कॉम्पैक्ट टिकट कार्ड (हरा CNF, नीला RAC, पीला WL, लाल CAN/चार्टेड WL)",
+            "12 डेमो PNR परिदृश्य (0000000001–0000000012) और स्थिति-आधारित त्वरित विकल्प",
+            "संवादात्मक वैकल्पिक ट्रेन खोज, लचीलापन प्राथमिकताएं और साइड-बाई-साइड तुलना",
+            "बिना अनुमानित % के ईमानदार कन्फर्मेशन मार्गदर्शन, डेमो ट्रैकिंग/चार्ट और 15/30m फोरग्राउंड रिमाइंडर",
           ],
         },
         {
@@ -335,17 +335,17 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
           state: "योजनाबद्ध",
           isCurrent: false,
           items: [
-            "Supabase के साथ स्थायी चैट सत्र और भाषा प्राथमिकता",
-            "अधिक डेमो PNR परिदृश्य (RAC, कन्फर्म, हाई WL)",
-            "यात्रा अनुस्मारक और डेमो स्टेटस बदलाव सूचनाएं",
-            "डेमो वैकल्पिक ट्रेनें, नजदीकी स्टेशन, श्रेणियां और तारीखें",
+            "Phase 2: Supabase के साथ स्थायी सत्र, प्राथमिकताएं और PNR रिकॉर्ड",
+            "Phase 3: अधिकृत लाइव रेलवे डेटा, रीयल-टाइम ट्रैकिंग और बैकग्राउंड सूचनाएं",
+            "Phase 4: ऐतिहासिक कन्फर्मेशन मॉडलिंग और पूर्ण वैकल्पिक अनुशंसाएं",
+            "स्पष्ट उपयोगकर्ता सहमति के साथ सत्यापित यात्री अलर्ट चैनल",
           ],
         },
       ],
     },
     footer: {
       prototypeNote:
-        "रेलसाथी Phase 1 • डेमो रेलवे डेटा पर आधारित संवादात्मक वेब प्रोटोटाइप। आधिकारिक WhatsApp या IRCTC सेवा नहीं।",
+        "रेलसाथी Phase 1.1 • डेमो रेलवे डेटा पर आधारित संवादात्मक वेब प्रोटोटाइप। आधिकारिक WhatsApp या IRCTC सेवा नहीं।",
       healthLabel: "हेल्थ एंडपॉइंट:",
     },
   },

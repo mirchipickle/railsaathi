@@ -1,68 +1,199 @@
 /**
- * Deterministic, rule-based conversation engine for the RailSaathi Phase 1
- * standalone web prototype.
+ * Deterministic, rule-based conversation engine for RailSaathi Phase 1.1.
  *
- * Kept completely separate from React UI, Twilio, Supabase, and external APIs
- * so persistence or future channels can be plugged in cleanly later.
+ * Kept separate from React UI, Twilio, and persistence so it can be unit-tested
+ * directly and wired to Supabase in Phase 2 without rewriting conversation flows.
  */
+
+import {
+  DEMO_PNR_CATALOG,
+  mockRailwayRepository,
+  type AlternativeCategory,
+  type AlternativeJourneyOption,
+  type MockBookingRecord,
+  type MockReservationChart,
+  type MockTrainTrackingPreview,
+  type TicketColorTone,
+} from "@/lib/mockRailwayData";
 
 export type ChatLanguage = "en" | "hi";
 
-export type ChatStep = "awaiting_language" | "awaiting_pnr" | "ticket_shown";
+export type ChatStep =
+  | "awaiting_language"
+  | "awaiting_pnr"
+  | "ticket_shown"
+  | "alternatives_prefs"
+  | "alternatives_results"
+  | "arrival_reminder"
+  | "subview";
 
-export type ChatActionType = "help" | "change_language" | "restart";
+export type ChatActionType =
+  | "help"
+  | "change_language"
+  | "restart"
+  | "main_menu"
+  | "enter_pnr"
+  | "view_ticket"
+  | "back_to_options";
 
 export interface QuickReplyOption {
   label: string;
   value: string;
+  prominent?: boolean;
+  externalUrl?: string;
+}
+
+export interface AlternativePreferences {
+  travelDate: boolean;
+  travelClass: boolean;
+  nearbyBoarding: boolean;
+  nearbyDestination: boolean;
+  connectingTrains: boolean;
+  budget: boolean;
+  maxDuration: boolean;
+  maxBudgetInr?: number;
+  maxDurationHours?: number;
 }
 
 export interface ChatState {
   step: ChatStep;
   language: ChatLanguage | null;
   activePnr: string | null;
+  alternativePrefs: AlternativePreferences;
+  reminderMinutes: 15 | 30 | null;
 }
+
+export interface KnowMoreSection {
+  title: string;
+  bullets: string[];
+}
+
+export interface CardExternalLink {
+  label: string;
+  url: string;
+}
+
+export type ChatResponseCard =
+  | {
+      kind: "ticket_summary";
+      booking: MockBookingRecord;
+      title: string;
+      meaningTitle: string;
+      meaningBullets: string[];
+      knowMore?: KnowMoreSection;
+      externalLink?: CardExternalLink;
+    }
+  | {
+      kind: "status_explanation";
+      title: string;
+      tone: TicketColorTone | "neutral";
+      badgeText: string;
+      bullets: string[];
+      knowMore?: KnowMoreSection;
+      externalLink?: CardExternalLink;
+    }
+  | {
+      kind: "alternatives_preferences";
+      booking: MockBookingRecord;
+      title: string;
+      subtitle: string;
+      preferences: AlternativePreferences;
+    }
+  | {
+      kind: "alternatives_results";
+      booking: MockBookingRecord;
+      title: string;
+      subtitle: string;
+      preferences: AlternativePreferences;
+      alternatives: AlternativeJourneyOption[];
+    }
+  | {
+      kind: "confirmation_chances";
+      booking: MockBookingRecord;
+      title: string;
+      bullets: string[];
+      knowMore: KnowMoreSection;
+    }
+  | {
+      kind: "pnr_tracking_preview";
+      booking: MockBookingRecord;
+      title: string;
+      bullets: string[];
+    }
+  | {
+      kind: "train_tracking_preview";
+      booking: MockBookingRecord;
+      tracking: MockTrainTrackingPreview;
+      title: string;
+    }
+  | {
+      kind: "arrival_reminder";
+      booking: MockBookingRecord;
+      selectedMinutes: 15 | 30 | null;
+      title: string;
+      bullets: string[];
+    }
+  | {
+      kind: "reservation_chart";
+      booking: MockBookingRecord;
+      chart: MockReservationChart;
+      title: string;
+    }
+  | {
+      kind: "retrieval_error";
+      pnr: string;
+      errorCode: string;
+      title: string;
+      bullets: string[];
+    };
 
 export interface ChatTurnResult {
   nextState: ChatState;
   replyText: string;
+  card?: ChatResponseCard;
   quickReplies: QuickReplyOption[];
   resetHistory?: boolean;
 }
 
 export const DEMO_PNR = "0000000001";
+export const OFFICIAL_IRCTC_URL = "https://www.irctc.co.in";
+export const OFFICIAL_IRCTC_CHARTS_URL =
+  "https://www.irctc.co.in/online-charts/";
 
-export const BILINGUAL_WELCOME_MESSAGE = `Namaste! 🙏 Welcome to RailSaathi 🚆
+export const BILINGUAL_WELCOME_MESSAGE = `Namaste! Welcome to RailSaathi
 Less uncertainty. Better travel decisions.
 
 नमस्ते! रेलसाथी में आपका स्वागत है।
-यह एक शैक्षणिक वेब प्रोटोटाइप है (Demo Mode — Simulated Railway Data)।
+यह एक शैक्षणिक प्रोटोटाइप है (Demo Mode — Simulated Railway Data)।
 
-Please choose your preferred language to continue:
-कृपया आगे बढ़ने के लिए अपनी भाषा चुनें:`;
+Please choose your language | कृपया भाषा चुनें:`;
 
 export const LANGUAGE_PROMPT_QUICK_REPLIES: QuickReplyOption[] = [
   { label: "English (1)", value: "1" },
   { label: "हिंदी (2)", value: "2" },
 ];
 
-const DEMO_PNR_QUICK_REPLIES: Record<ChatLanguage, QuickReplyOption[]> = {
-  en: [{ label: "Try Demo PNR (0000000001)", value: DEMO_PNR }],
-  hi: [{ label: "डेमो PNR आज़माएं (0000000001)", value: DEMO_PNR }],
-};
+export function createDefaultAlternativePreferences(): AlternativePreferences {
+  return {
+    travelDate: false,
+    travelClass: true,
+    nearbyBoarding: false,
+    nearbyDestination: false,
+    connectingTrains: false,
+    budget: false,
+    maxDuration: false,
+  };
+}
 
-const POST_TICKET_QUICK_REPLIES: Record<ChatLanguage, QuickReplyOption[]> = {
-  en: [
-    { label: "Help", value: "help" },
-    { label: "Change Language", value: "change language" },
-    { label: "Restart Conversation", value: "restart" },
-  ],
-  hi: [
-    { label: "सहायता (Help)", value: "help" },
-    { label: "भाषा बदलें", value: "change language" },
-    { label: "फिर से शुरू करें", value: "restart" },
-  ],
-};
+export function createInitialChatState(): ChatState {
+  return {
+    step: "awaiting_language",
+    language: null,
+    activePnr: null,
+    alternativePrefs: createDefaultAlternativePreferences(),
+    reminderMinutes: null,
+  };
+}
 
 /**
  * Validates that a PNR is a 10-digit string without converting it to a number,
@@ -72,138 +203,591 @@ export function isValidPnrFormat(input: string): boolean {
   return /^\d{10}$/.test(input.trim());
 }
 
-export function createInitialChatState(): ChatState {
-  return {
-    step: "awaiting_language",
-    language: null,
-    activePnr: null,
-  };
+function getDemoPnrQuickReplies(): QuickReplyOption[] {
+  const featured = DEMO_PNR_CATALOG.slice(0, 6);
+  return featured.map((item) => ({
+    label: item.pnr,
+    value: item.pnr,
+  }));
+}
+
+function getAllNavigationQuickReplies(
+  lang: ChatLanguage,
+  hasActivePnr: boolean
+): QuickReplyOption[] {
+  if (lang === "hi") {
+    const items: QuickReplyOption[] = [];
+    if (hasActivePnr) {
+      items.push({ label: "टिकट विकल्पों पर वापस जाएं", value: "back to options" });
+      items.push({ label: "टिकट विवरण फिर से देखें", value: "view ticket" });
+    }
+    items.push({ label: "दूसरा PNR दर्ज करें", value: "enter another pnr" });
+    items.push({ label: "मुख्य मेनू", value: "main menu" });
+    return items;
+  }
+
+  const items: QuickReplyOption[] = [];
+  if (hasActivePnr) {
+    items.push({ label: "Back to Ticket Options", value: "back to options" });
+    items.push({ label: "View Ticket Details", value: "view ticket" });
+  }
+  items.push({ label: "Enter Another PNR", value: "enter another pnr" });
+  items.push({ label: "Main Menu", value: "main menu" });
+  return items;
+}
+
+export function getContextualQuickRepliesForBooking(
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): QuickReplyOption[] {
+  const isHi = lang === "hi";
+
+  // D. Fully waitlisted e-ticket after chart preparation
+  if (booking.isFullyWaitlistedAfterChart) {
+    return isHi
+      ? [
+          {
+            label: "वैकल्पिक ट्रेनें और रूट खोजें",
+            value: "find alternatives",
+            prominent: true,
+          },
+          { label: "मेरी टिकट स्थिति समझें", value: "understand status" },
+          { label: "रिफंड प्रक्रिया समझें", value: "refund process" },
+          {
+            label: "आधिकारिक IRCTC वेबसाइट देखें",
+            value: "visit irctc",
+            externalUrl: OFFICIAL_IRCTC_URL,
+          },
+          { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+        ]
+      : [
+          {
+            label: "Find Alternative Trains and Routes",
+            value: "find alternatives",
+            prominent: true,
+          },
+          { label: "Understand My Ticket Status", value: "understand status" },
+          { label: "Understand Refund Process", value: "refund process" },
+          {
+            label: "Visit Official IRCTC Website",
+            value: "visit irctc",
+            externalUrl: OFFICIAL_IRCTC_URL,
+          },
+          { label: "Enter Another PNR", value: "enter another pnr" },
+        ];
+  }
+
+  // E. Cancelled ticket
+  if (booking.statusCode === "CAN") {
+    return isHi
+      ? [
+          { label: "रद्दीकरण स्थिति देखें", value: "cancellation status" },
+          { label: "रिफंड प्रक्रिया समझें", value: "refund process" },
+          {
+            label: "वैकल्पिक यात्राएं खोजें",
+            value: "find alternatives",
+            prominent: true,
+          },
+          { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+        ]
+      : [
+          { label: "View Cancellation Status", value: "cancellation status" },
+          { label: "Understand Refund Process", value: "refund process" },
+          {
+            label: "Find Alternative Journeys",
+            value: "find alternatives",
+            prominent: true,
+          },
+          { label: "Enter Another PNR", value: "enter another pnr" },
+        ];
+  }
+
+  // C. Confirmed ticket
+  if (booking.statusCode === "CNF") {
+    return isHi
+      ? [
+          { label: "कोच और बर्थ विवरण देखें", value: "coach berth" },
+          { label: "मेरी ट्रेन ट्रैक करें", value: "track train" },
+          { label: "रिजर्वेशन चार्ट देखें", value: "reservation chart" },
+          { label: "आगमन रिमाइंडर सेट करें", value: "arrival reminder" },
+          { label: "यात्रा विवरण देखें", value: "journey details" },
+          { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+        ]
+      : [
+          { label: "View Coach and Berth Details", value: "coach berth" },
+          { label: "Track My Train", value: "track train" },
+          { label: "View Reservation Chart", value: "reservation chart" },
+          { label: "Set Arrival Reminder", value: "arrival reminder" },
+          { label: "View Journey Details", value: "journey details" },
+          { label: "Enter Another PNR", value: "enter another pnr" },
+        ];
+  }
+
+  // B. RAC ticket
+  if (booking.statusCode === "RAC") {
+    return isHi
+      ? [
+          { label: "RAC समझें", value: "understand rac" },
+          { label: "मेरा PNR ट्रैक करें", value: "track pnr" },
+          { label: "विकल्प खोजें", value: "find alternatives" },
+          { label: "यात्रा विवरण देखें", value: "journey details" },
+          { label: "कन्फर्मेशन संभावना जांचें", value: "confirmation chances" },
+          { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+        ]
+      : [
+          { label: "Understand RAC", value: "understand rac" },
+          { label: "Track My PNR", value: "track pnr" },
+          { label: "Find Alternatives", value: "find alternatives" },
+          { label: "View Journey Details", value: "journey details" },
+          { label: "Check Confirmation Chances", value: "confirmation chances" },
+          { label: "Enter Another PNR", value: "enter another pnr" },
+        ];
+  }
+
+  // Mixed passenger statuses
+  if (booking.statusCode === "MIXED") {
+    return isHi
+      ? [
+          {
+            label: "वैकल्पिक ट्रेनें और रूट खोजें",
+            value: "find alternatives",
+            prominent: true,
+          },
+          { label: "मिश्रित स्थिति समझें", value: "understand status" },
+          { label: "मेरा PNR ट्रैक करें", value: "track pnr" },
+          { label: "कन्फर्मेशन संभावना जांचें", value: "confirmation chances" },
+          { label: "मुझे क्या करना चाहिए?", value: "what should i do" },
+          { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+        ]
+      : [
+          {
+            label: "Find Alternative Trains and Routes",
+            value: "find alternatives",
+            prominent: true,
+          },
+          { label: "Understand My Ticket Status", value: "understand status" },
+          { label: "Track My PNR", value: "track pnr" },
+          { label: "Check Confirmation Chances", value: "confirmation chances" },
+          { label: "What Should I Do?", value: "what should i do" },
+          { label: "Enter Another PNR", value: "enter another pnr" },
+        ];
+  }
+
+  // A. Waitlisted tickets (WL, GNWL, RLWL, PQWL, TQWL, RQWL)
+  return isHi
+    ? [
+        {
+          label: "वैकल्पिक ट्रेनें और रूट खोजें",
+          value: "find alternatives",
+          prominent: true,
+        },
+        { label: "मेरा PNR ट्रैक करें", value: "track pnr" },
+        { label: "कन्फर्मेशन संभावना जांचें", value: "confirmation chances" },
+        { label: "मेरी टिकट स्थिति समझें", value: "understand status" },
+        { label: "मुझे क्या करना चाहिए?", value: "what should i do" },
+        { label: "दूसरा PNR दर्ज करें", value: "enter another pnr" },
+      ]
+    : [
+        {
+          label: "Find Alternative Trains and Routes",
+          value: "find alternatives",
+          prominent: true,
+        },
+        { label: "Track My PNR", value: "track pnr" },
+        { label: "Check Confirmation Chances", value: "confirmation chances" },
+        { label: "Understand My Ticket Status", value: "understand status" },
+        { label: "What Should I Do?", value: "what should i do" },
+        { label: "Enter Another PNR", value: "enter another pnr" },
+      ];
 }
 
 function getAskPnrMessage(language: ChatLanguage): string {
   if (language === "hi") {
-    return `बहुत बढ़िया! मैंने हिंदी भाषा चुन ली है।
+    return `**हिंदी चुनी गई है**
 
-कृपया अपना 10-अंकों का PNR नंबर दर्ज करें (उदाहरण के लिए डेमो PNR: ${DEMO_PNR})।
+कृपया अपना 10-अंकों का PNR नंबर दर्ज करें (या परीक्षण के लिए **0000000001** से **0000000012** चुनें)।
 
-नोट: यह Phase 1 डेमो है — केवल डेमो PNR ${DEMO_PNR} ही समर्थित है और कोई वास्तविक PNR डेटा सेव या भेजा नहीं जाता।`;
+• कोई भी वास्तविक PNR नंबर सेव या बाहर भेजा नहीं जाता।`;
   }
 
-  return `Great! You have selected English.
+  return `**English selected**
 
-Please enter a 10-digit PNR number to inspect its status (for example, enter demo PNR: ${DEMO_PNR}).
+Enter your 10-digit PNR number below (or pick a sample PNR from **0000000001** to **0000000012**).
 
-Note: In Phase 1 Demo Mode, only demonstration PNR ${DEMO_PNR} is supported. Real PNR numbers are neither stored nor transmitted.`;
+• Real PNR numbers are never stored or transmitted.`;
 }
 
-function getDemoTicketExplanation(language: ChatLanguage): string {
-  if (language === "hi") {
-    return `📋 डेमो टिकट विवरण (Simulated Data — वास्तविक IRCTC टिकट नहीं)
+function getChartStatusLabel(
+  chartStatus: MockBookingRecord["chartStatus"],
+  lang: ChatLanguage
+): string {
+  if (lang === "hi") {
+    return chartStatus === "prepared" ? "तैयार (Prepared)" : "तैयार नहीं (Not prepared)";
+  }
+  return chartStatus === "prepared" ? "Prepared" : "Not prepared";
+}
 
-• PNR: ${DEMO_PNR} (डेमो)
-• ट्रेन: 12952 मुंबई राजधानी एक्सप्रेस (डेमो)
-• मार्ग: नई दिल्ली (NDLS) → मुंबई सेंट्रल (MMCT)
-• श्रेणी: 3A (AC 3 Tier)
-• वर्तमान स्थिति: WL 14 (वेटिंग लिस्ट — डेमो)
+function buildTicketMeaning(
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): { bullets: string[]; knowMore: KnowMoreSection } {
+  const isHi = lang === "hi";
 
-इसका क्या अर्थ है?
-WL 14 का मतलब है कि आपकी टिकट अभी कन्फर्म नहीं हुई है और आपसे पहले इस श्रेणी में 14 यात्री प्रतीक्षा सूची में हैं। जब अन्य यात्री टिकट रद्द करते हैं, तभी स्थिति पहले RAC और फिर कन्फर्म (CNF) की ओर बढ़ती है। अंतिम सीट आवंटन चार्ट तैयार होने पर तय होता है।
-
-⚠️ कृपया ध्यान दें: यह केवल शैक्षणिक डेमो डेटा है। वास्तविक समय की PNR ट्रैकिंग या बैकग्राउंड अलर्ट अभी उपलब्ध नहीं हैं।`;
+  if (booking.isFullyWaitlistedAfterChart) {
+    return {
+      bullets: isHi
+        ? [
+            "चार्ट तैयार हो चुका है और यह **ई-टिकट पूरी तरह वेटलिस्ट** रह गया है।",
+            "नियमों के अनुसार यह ई-टिकट **अपने आप रद्द** हो जाता है — इसके साथ यात्रा की अनुमति नहीं होती।",
+            "कृपया तुरंत वैकल्पिक ट्रेन देखें और IRCTC पर रिफंड स्थिति जांचें।",
+          ]
+        : [
+            "The reservation chart is **prepared**, and this **e-ticket remains fully waitlisted**.",
+            "Waitlisted e-tickets are **automatically cancelled** after charting and are **not valid for travel**.",
+            "Explore alternative trains right away and review refund timelines.",
+          ],
+      knowMore: {
+        title: isHi
+          ? "ई-टिकट बनाम काउंटर टिकट और REGRET नियम"
+          : "E-Ticket vs Counter Ticket & Availability Rules",
+        bullets: isHi
+          ? [
+              "**ई-टिकट (ऑनलाइन):** चार्ट के बाद पूरी तरह WL रहने पर स्वतः रद्द होता है और रिफंड मूल भुगतान माध्यम में जाता है।",
+              "**काउंटर टिकट (PRS):** चार्ट के बाद स्वतः रद्द नहीं होता; रेलवे/TTE नियमों के अनुसार बोर्डिंग और रद्दीकरण नियम अलग होते हैं।",
+              "**REGRET:** यह किसी यात्री की टिकट स्थिति नहीं है, बल्कि सीट उपलब्धता का परिणाम है — अर्थात उस श्रेणी में अब और WL बुकिंग भी बंद है।",
+            ]
+          : [
+              "**E-Ticket:** Fully waitlisted e-tickets auto-cancel after chart preparation and refund is initiated automatically.",
+              "**Counter Ticket (PRS):** Does not auto-cancel online; boarding/cancellation rules differ — verify with official railway counter/TTE rules.",
+              "**REGRET:** Not a ticket status; it is a seat-availability result meaning even waitlist bookings are closed for that train/class.",
+            ],
+      },
+    };
   }
 
-  return `📋 Demonstration Ticket Status (Simulated Data — Not Real IRCTC)
+  if (booking.statusCode === "CNF") {
+    return {
+      bullets: isHi
+        ? [
+            "आपका टिकट **कन्फर्म (CNF)** है और कोच/बर्थ आवंटित है।",
+            "आप निर्धारित कोच और बर्थ पर यात्रा कर सकते हैं।",
+            "यात्रा से पहले ट्रेन स्टेटस, चार्ट और आगमन रिमाइंडर सेट करें।",
+          ]
+        : [
+            "Your ticket is **Confirmed (CNF)** with an allotted coach and berth.",
+            "You can board and travel on your assigned seat/berth.",
+            "Use the options below to track the train, view the mock chart, or set an arrival reminder.",
+          ],
+      knowMore: {
+        title: isHi
+          ? "बुकिंग बनाम वर्तमान स्थिति और अन्य जानकारियां"
+          : "Booking vs Current Status & Ticket Basics",
+        bullets: isHi
+          ? [
+              "**बुकिंग स्थिति:** टिकट खरीदते समय मिली प्रारंभिक स्थिति।",
+              "**वर्तमान स्थिति:** रद्द होने या चार्ट बनने के बाद की ताज़ा स्थिति।",
+              "**REGRET:** बुकिंग के समय सीट उपलब्धता का परिणाम है, जारी टिकट की स्थिति नहीं।",
+            ]
+          : [
+              "**Booking Status:** Initial status recorded when the ticket was booked.",
+              "**Current Status:** Latest status after cancellations or chart preparation.",
+              "**REGRET:** An availability result when searching trains (booking closed), not an issued ticket status.",
+            ],
+      },
+    };
+  }
 
-• PNR: ${DEMO_PNR} (Demo)
-• Train: 12952 Mumbai Rajdhani Express (Demo)
-• Route: New Delhi (NDLS) → Mumbai Central (MMCT)
-• Class: 3A (AC 3 Tier)
-• Current Status: WL 14 (Waitlisted — Simulated)
+  if (booking.statusCode === "RAC") {
+    return {
+      bullets: isHi
+        ? [
+            "आपका टिकट **RAC (Reservation Against Cancellation)** में है।",
+            "RAC यात्री आमतौर पर साझा सीट (आमतौर पर साइड लोअर) के साथ **यात्रा कर सकते हैं**, लेकिन **पूरी बर्थ की गारंटी नहीं** होती।",
+            "चार्ट बनने तक कन्फर्म बर्थ में अपग्रेड होने की संभावना रहती है।",
+          ]
+        : [
+            "Your ticket is in **RAC (Reservation Against Cancellation)**.",
+            "RAC passengers can generally **travel with RAC accommodation** (shared seat), but a **full sleeping berth is not guaranteed**.",
+            "Your ticket may upgrade to Confirmed (CNF) if other passengers cancel before or at charting.",
+          ],
+      knowMore: {
+        title: isHi ? "RAC नियम और अपग्रेड कैसे काम करता है?" : "How RAC & Upgrades Work",
+        bullets: isHi
+          ? [
+              "**RAC बनाम WL:** RAC में आप ट्रेन में चढ़ सकते हैं; पूरी तरह WL ई-टिकट चार्ट के बाद यात्रा के लिए मान्य नहीं होता।",
+              "**अपग्रेड:** यदि अन्य कन्फर्म यात्री टिकट रद्द करते हैं या खाली कोटा बचता है, तो RAC पहले CNF बनता है।",
+              "**टिकट प्रकार:** चार्ट तैयार होने के बाद अंतिम सीट नंबर SMS/ऑनलाइन चार्ट में दिखता है।",
+            ]
+          : [
+              "**RAC vs WL:** RAC allows boarding with shared seating; a fully waitlisted e-ticket cannot be used to board after charting.",
+              "**Upgrades:** Cancellations or unused quotas move RAC passengers into full Confirmed berths first.",
+              "**Booking vs Current Status:** Your position improved from Booking Status to Current Status.",
+            ],
+      },
+    };
+  }
 
-What does WL 14 mean?
-"WL 14" means your ticket is currently Waitlisted with 14 passengers ahead of you in this simulated queue. You do not have a confirmed berth yet. As other passengers cancel, a Waitlisted ticket may move into RAC (Reservation Against Cancellation) or Confirmed (CNF), with final allotment decided at chart preparation.
+  if (booking.statusCode === "CAN") {
+    return {
+      bullets: isHi
+        ? [
+            "यह टिकट **रद्द (CAN — Cancelled)** हो चुका है।",
+            "रद्द टिकट से यात्रा नहीं की जा सकती।",
+            "आप नीचे रिफंड नियम देख सकते हैं या वैकल्पिक ट्रेन खोज सकते हैं।",
+          ]
+        : [
+            "This ticket is **Cancelled (CAN)**.",
+            "A cancelled ticket cannot be used for travel.",
+            "Review refund details below or search for alternative journeys.",
+          ],
+      knowMore: {
+        title: isHi ? "रद्दीकरण और रिफंड के मुख्य बिंदु" : "Cancellation & Refund Notes",
+        bullets: isHi
+          ? [
+              "**ई-टिकट रिफंड:** आमतौर पर 3–7 कार्यदिवसों में मूल भुगतान खाते में वापस आता है।",
+              "**काउंटर टिकट:** रिफंड नजदीकी PRS काउंटर से निर्धारित समय सीमा में लेना होता है।",
+            ]
+          : [
+              "**E-Ticket Refund:** Credited back to the original payment method (typically within 3–7 working days).",
+              "**Counter Ticket:** Refunds must be claimed at a railway PRS counter within official time limits.",
+            ],
+      },
+    };
+  }
 
-⚠️ Note: This is simulated railway data for demonstration only. Live PNR tracking and background notifications are not available in Phase 1.`;
+  if (booking.statusCode === "MIXED") {
+    return {
+      bullets: isHi
+        ? [
+            "इस PNR में यात्रियों की स्थिति **मिश्रित (Mixed)** है — हर यात्री की स्थिति अलग है।",
+            "कृपया नीचे **यात्री-वार स्थिति** देखें (कम से कम 1 यात्री कन्फर्म और अन्य RAC/WL हैं)।",
+            "यात्रा पात्रता टिकट के प्रकार (**ई-टिकट बनाम काउंटर टिकट**) और चार्ट की स्थिति पर निर्भर करती है — यात्रा से पहले आधिकारिक रेलवे नियम अवश्य जांचें।",
+          ]
+        : [
+            "This PNR has **Mixed passenger statuses** — individual passengers hold different statuses.",
+            "Check the **passenger-level status** breakdown below (not every passenger has a confirmed berth).",
+            "Travel eligibility for mixed bookings depends on **ticket type (e-ticket vs counter ticket)** and final chart status — verify with official railway rules before boarding.",
+          ],
+      knowMore: {
+        title: isHi
+          ? "मिश्रित PNR और ई-टिकट / काउंटर टिकट अंतर"
+          : "Mixed PNR & E-Ticket vs Counter Ticket Rules",
+        bullets: isHi
+          ? [
+              "**समग्र बनाम यात्री स्थिति:** एक ही PNR में एक यात्री CNF, दूसरा RAC और तीसरा WL हो सकता है।",
+              "**कोई सामान्य दावा नहीं:** आंशिक रूप से कन्फर्म ई-टिकट और काउंटर टिकट पर वेटलिस्ट यात्री की यात्रा पात्रता अलग-अलग होती है; TTE या आधिकारिक IRCTC नियम से पुष्टि करें।",
+              "**बैकअप योजना:** वेटलिस्ट यात्रियों के लिए पहले से वैकल्पिक ट्रेन जांचना सुरक्षित रहता है।",
+            ]
+          : [
+              "**Overall vs Passenger Status:** Different passengers on the same PNR can independently hold CNF, RAC, or WL.",
+              "**Verify Eligibility:** Rules for partly-confirmed e-tickets vs counter tickets differ; do not assume all passengers may board without verifying official railway/TTE guidelines.",
+              "**Plan Ahead:** Explore alternatives for any passenger still on the waiting list.",
+            ],
+      },
+    };
+  }
+
+  // Waitlisted quotas: WL, GNWL, RLWL, PQWL, TQWL, RQWL
+  const quotaExplanationEn: Record<string, string> = {
+    GNWL: "GNWL (General Waiting List) applies to passengers boarding at or near the train's origin and usually moves faster than remote quotas.",
+    WL: "WL (Waiting List) means no berth or RAC seat is assigned yet; movement depends on cancellations before chart preparation.",
+    RLWL: "RLWL (Remote Location Waiting List) is issued for intermediate stations and depends on cancellations within that specific remote quota.",
+    PQWL: "PQWL (Pooled Quota Waiting List) shares a pooled quota across multiple intermediate stations and has limited confirmation movement.",
+    TQWL: "TQWL (Tatkal Waiting List) applies to Tatkal bookings; Tatkal WL tickets generally confirm only against Tatkal cancellations and do not pass through RAC.",
+    RQWL: "RQWL (Request Waiting List) is created when no general, remote, or pooled quota applies between two stations.",
+  };
+
+  const quotaExplanationHi: Record<string, string> = {
+    GNWL: "GNWL (General Waiting List) शुरुआती स्टेशनों से बुकिंग पर मिलता है और अन्य कोटा की तुलना में तेज़ी से आगे बढ़ता है।",
+    WL: "WL (Waiting List) का अर्थ है कि अभी कोई बर्थ या RAC सीट नहीं मिली है; यह रद्द होने वाले टिकटों पर निर्भर करता है।",
+    RLWL: "RLWL (Remote Location Waiting List) मध्यवर्ती बड़े स्टेशनों के लिए होता है और उसी कोटा के रद्दीकरण पर निर्भर करता है।",
+    PQWL: "PQWL (Pooled Quota Waiting List) कई छोटे स्टेशनों का साझा कोटा होता है, जिसमें कन्फर्मेशन की गति सीमित रहती है।",
+    TQWL: "TQWL (Tatkal Waiting List) तत्काल कोटा की प्रतीक्षा सूची है; यह आम तौर पर RAC में नहीं जाती और केवल तत्काल रद्दीकरण पर ही कन्फर्म होती है।",
+    RQWL: "RQWL (Request Waiting List) तब जारी होता है जब मार्ग के बीच सामान्य, रिमोट या पूल्ड कोटा लागू नहीं होता।",
+  };
+
+  const isCounter = booking.ticketType === "Counter Ticket";
+  return {
+    bullets: isHi
+      ? [
+          `आपका टिकट अभी **कन्फर्म नहीं** है (${booking.currentStatus})।`,
+          `बुकिंग स्थिति (${booking.bookingStatus}) से वर्तमान स्थिति (${booking.currentStatus}) में सुधार हुआ है।`,
+          isCounter
+            ? "यह **काउंटर टिकट** है — चार्ट के बाद यात्रा व रद्दीकरण नियम ई-टिकट से अलग होते हैं; आधिकारिक रेलवे नियम अवश्य जांचें।"
+            : "अनिश्चितता से बचने के लिए **वैकल्पिक ट्रेनें** देखना बेहतर रहेगा।",
+        ]
+      : [
+          `Your ticket is **not confirmed yet** (${booking.currentStatus}).`,
+          `Your waiting list position improved from **${booking.bookingStatus}** to **${booking.currentStatus}**.`,
+          isCounter
+            ? "This is a **Counter Ticket** — post-chart travel and refund rules differ from e-tickets; verify with official railway counter/TTE rules."
+            : "Consider exploring **backup alternative trains** before chart preparation.",
+        ],
+    knowMore: {
+      title: isHi
+        ? `${booking.statusCode} का अर्थ और ई-टिकट / काउंटर नियम`
+        : `About ${booking.statusCode}, Counter Tickets & Availability`,
+      bullets: isHi
+        ? [
+            quotaExplanationHi[booking.statusCode] ?? quotaExplanationHi.WL,
+            "**बुकिंग बनाम वर्तमान स्थिति:** बुकिंग के समय स्थिति और अभी की स्थिति अलग हो सकती है।",
+            "**ई-टिकट बनाम काउंटर टिकट:** चार्ट के बाद पूरी तरह WL ई-टिकट स्वतः रद्द होता है; काउंटर टिकट के लिए रेलवे काउंटर/TTE नियम लागू होते हैं।",
+            "**REGRET:** यह टिकट स्थिति नहीं है, बल्कि सीट खोजते समय उपलब्धता बंद होने का संकेत है।",
+          ]
+        : [
+            quotaExplanationEn[booking.statusCode] ?? quotaExplanationEn.WL,
+            "**Booking vs Current Status:** Booking Status was your starting queue number; Current Status reflects cancellations so far.",
+            "**E-Ticket vs Counter Ticket:** Fully waitlisted e-tickets auto-cancel after charting; counter ticket rules differ — verify before travelling.",
+            "**REGRET:** Not a ticket status — it is an availability result meaning no new WL bookings are accepted on that train/class.",
+          ],
+    },
+  };
+}
+
+function formatBookingReplyText(
+  booking: MockBookingRecord,
+  meaningBullets: string[],
+  lang: ChatLanguage
+): string {
+  const isHi = lang === "hi";
+  const header = isHi ? "**आपका टिकट विवरण**" : "**Your Ticket Details**";
+  const route = isHi
+    ? `${booking.sourceNameHi} (${booking.sourceCode}) → ${booking.destinationNameHi} (${booking.destinationCode})`
+    : `${booking.sourceName} (${booking.sourceCode}) → ${booking.destinationName} (${booking.destinationCode})`;
+  const train = isHi
+    ? `${booking.trainNumber} ${booking.trainNameHi}`
+    : `${booking.trainNumber} ${booking.trainName}`;
+  const chartLabel = getChartStatusLabel(booking.chartStatus, lang);
+
+  const lines = isHi
+    ? [
+        header,
+        `• **PNR:** ${booking.pnr}`,
+        `• **ट्रेन:** ${train}`,
+        `• **मार्ग:** ${route}`,
+        `• **तारीख:** ${booking.journeyDate} (${booking.departureTime} → ${booking.arrivalTime})`,
+        `• **श्रेणी / कोटा:** ${booking.travelClass} • ${booking.bookingQuota}`,
+        `• **टिकट प्रकार:** ${booking.ticketType}`,
+        `• **बुकिंग स्थिति:** ${booking.bookingStatus}`,
+        `• **वर्तमान स्थिति:** ${booking.currentStatus}`,
+        `• **चार्ट स्थिति:** ${chartLabel}`,
+        "",
+        "**इसका क्या अर्थ है:**",
+        ...meaningBullets.map((b) => `• ${b}`),
+      ]
+    : [
+        header,
+        `• **PNR:** ${booking.pnr}`,
+        `• **Train:** ${train}`,
+        `• **Route:** ${route}`,
+        `• **Date & Time:** ${booking.journeyDate} (${booking.departureTime} → ${booking.arrivalTime})`,
+        `• **Class / Quota:** ${booking.travelClass} • ${booking.bookingQuota}`,
+        `• **Ticket Type:** ${booking.ticketType}`,
+        `• **Booking Status:** ${booking.bookingStatus}`,
+        `• **Current Status:** ${booking.currentStatus}`,
+        `• **Chart Status:** ${chartLabel}`,
+        "",
+        "**What this means:**",
+        ...meaningBullets.map((b) => `• ${b}`),
+      ];
+
+  return lines.join("\n");
+}
+
+function buildTicketTurnResult(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const { bullets, knowMore } = buildTicketMeaning(booking, lang);
+  const replyText = formatBookingReplyText(booking, bullets, lang);
+
+  return {
+    nextState: {
+      ...state,
+      step: "ticket_shown",
+      language: lang,
+      activePnr: booking.pnr,
+    },
+    replyText,
+    card: {
+      kind: "ticket_summary",
+      booking,
+      title: lang === "hi" ? "आपका टिकट विवरण" : "Your Ticket Details",
+      meaningTitle: lang === "hi" ? "इसका क्या अर्थ है" : "What this means",
+      meaningBullets: bullets,
+      knowMore,
+      externalLink: booking.isFullyWaitlistedAfterChart
+        ? {
+            label:
+              lang === "hi"
+                ? "आधिकारिक IRCTC वेबसाइट खोलें"
+                : "Visit Official IRCTC Website",
+            url: OFFICIAL_IRCTC_URL,
+          }
+        : undefined,
+    },
+    quickReplies: getContextualQuickRepliesForBooking(booking, lang),
+  };
 }
 
 function getUnknownPnrMessage(language: ChatLanguage): string {
   if (language === "hi") {
-    return `यह 10-अंकों का PNR हमारे डेमो डेटा में नहीं है।
+    return `यह 10-अंकों का PNR हमारे डेमो डेटासेट में नहीं है।
 
-Phase 1 में केवल डेमो PNR ${DEMO_PNR} ही समर्थित है। गोपनीयता के लिए आपका कोई भी वास्तविक PNR सेव या कहीं भेजा नहीं गया है।
-
-कृपया परीक्षण के लिए ${DEMO_PNR} दर्ज करें।`;
+• इस प्रोटोटाइप में केवल डेमो PNR (**0000000001** से **0000000012**) समर्थित हैं।
+• आपकी गोपनीयता के लिए आपका कोई वास्तविक PNR सेव या भेजा नहीं गया है।`;
   }
 
-  return `That 10-digit PNR is not recognized in our demonstration dataset.
+  return `That 10-digit PNR is not in our demonstration dataset.
 
-In Phase 1, only demonstration PNR ${DEMO_PNR} is currently supported. For your privacy, no real PNR numbers are stored or transmitted.
-
-Please enter ${DEMO_PNR} to view the sample waitlisted ticket.`;
+• Only demo PNRs (**0000000001** to **0000000012**) are supported in Phase 1.1.
+• For your privacy, no real PNR numbers are stored or transmitted.`;
 }
 
 function getInvalidPnrFormatMessage(language: ChatLanguage): string {
   if (language === "hi") {
-    return `कृपया एक मान्य 10-अंकों का PNR नंबर दर्ज करें (शुरुआती शून्य सहित, जैसे ${DEMO_PNR})।
+    return `कृपया एक मान्य **10-अंकों का PNR नंबर** दर्ज करें (जैसे **0000000001**)।
 
-अक्षरों या 10 से कम/अधिक अंकों वाला नंबर मान्य PNR नहीं है।`;
+• अक्षर या 10 से कम/अधिक अंक मान्य नहीं हैं।
+• शुरुआती शून्य (leading zeros) सुरक्षित रहते हैं।`;
   }
 
-  return `Please enter a valid 10-digit PNR number using digits only (leading zeros are preserved, for example: ${DEMO_PNR}).
+  return `Please enter a valid **10-digit PNR number** using digits only (e.g. **0000000001**).
 
-Numbers shorter or longer than 10 digits, or containing letters, cannot be checked as a PNR.`;
+• Letters or numbers shorter/longer than 10 digits cannot be checked.
+• Leading zeros are preserved.`;
 }
 
 function getHelpMessage(language: ChatLanguage | null): string {
   if (language === "en") {
-    return `RailSaathi Help (Phase 1 Web Prototype)
+    return `**RailSaathi Help (Phase 1.1 Web Prototype)**
 
-How to use this demo chat:
-1. Choose English (1) or हिंदी (2).
-2. Enter the 10-digit demonstration PNR: ${DEMO_PNR}.
-3. Read the simulated WL 14 status explanation.
+• **Select Language:** Choose English (1) or हिंदी (2).
+• **Test Demo PNRs:** Enter **0000000001** through **0000000012** to explore WL, GNWL, RLWL, PQWL, TQWL, RQWL, RAC, CNF, Mixed, Charted WL, Cancelled, and Retrieval Error scenarios.
+• **Contextual Actions:** Use buttons under each ticket to find alternatives, check confirmation guidance, preview tracking, view mock charts, or set a foreground arrival reminder.
+• **Navigation:** Use Main Menu, View Ticket Details, Enter Another PNR, Change Language, or Restart anytime.
 
-Available actions:
-• Help — Show these instructions
-• Change Language — Switch between English and हिंदी
-• Restart Conversation — Start a fresh session
-
-Reminder: Demo Mode uses simulated railway data only.`;
+*Simulated Railway Data only — verify critical travel decisions on official IRCTC/Indian Railways sources.*`;
   }
 
   if (language === "hi") {
-    return `रेलसाथी सहायता (Phase 1 वेब प्रोटोटाइप)
+    return `**रेलसाथी सहायता (Phase 1.1 वेब प्रोटोटाइप)**
 
-इस डेमो चैट का उपयोग कैसे करें:
-1. English (1) या हिंदी (2) चुनें।
-2. 10-अंकों का डेमो PNR दर्ज करें: ${DEMO_PNR}।
-3. वेटिंग लिस्ट (WL 14) स्थिति की सरल व्याख्या देखें।
+• **भाषा चुनें:** English (1) या हिंदी (2) चुनें।
+• **डेमो PNR जांचें:** **0000000001** से **0000000012** दर्ज करके GNWL, WL, RAC, CNF, RLWL, PQWL, TQWL, RQWL, मिश्रित और रद्द टिकट देखें।
+• **त्वरित विकल्प:** टिकट कार्ड के नीचे दिए बटनों से वैकल्पिक ट्रेनें, कन्फर्मेशन जानकारी, ट्रेन ट्रैकिंग झलक, चार्ट और आगमन रिमाइंडर देखें।
+• **नेविगेशन:** कभी भी मुख्य मेनू, दूसरा PNR, भाषा बदलें या फिर से शुरू करें चुनें।
 
-उपलब्ध विकल्प:
-• Help / सहायता — निर्देश देखें
-• Change Language / भाषा बदलें — English या हिंदी चुनें
-• Restart Conversation / फिर से शुरू करें — नई चैट शुरू करें
-
-ध्यान दें: Demo Mode केवल डेमो रेलवे डेटा का उपयोग करता है।`;
+*यह केवल डेमो रेलवे डेटा है — वास्तविक यात्रा निर्णय आधिकारिक IRCTC/भारतीय रेल से सत्यापित करें।*`;
   }
 
-  return `RailSaathi Help | रेलसाथी सहायता
+  return `**RailSaathi Help | रेलसाथी सहायता**
 
-• Send 1 or tap English for English
-• Send 2 or tap हिंदी for हिंदी
-• Then enter demo PNR ${DEMO_PNR} to see a simulated waitlisted ticket explanation.
-• You can also use Help, Change Language, or Restart Conversation anytime.`;
-}
-
-function getLanguageSelectionFallback(): string {
-  return `Please select a language to begin: tap English or हिंदी, or type 1 or 2.
-
-कृपया शुरू करने के लिए भाषा चुनें: English या हिंदी पर टैप करें, या 1 या 2 लिखें।`;
-}
-
-function getChangeLanguagePrompt(): string {
-  return `Please choose your preferred language:
-कृपया अपनी पसंदीदा भाषा चुनें:`;
+• Tap **English** (or send **1**) for English
+• Tap **हिंदी** (or send **2**) for हिंदी
+• Test demo PNRs **0000000001** – **0000000012**
+• All railway data shown is simulated for demonstration only.`;
 }
 
 function parseLanguageChoice(normalized: string): ChatLanguage | null {
@@ -223,13 +807,637 @@ function parseLanguageChoice(normalized: string): ChatLanguage | null {
   return null;
 }
 
+function getActiveBooking(pnr: string | null): MockBookingRecord | null {
+  if (!pnr) return null;
+  const res = mockRailwayRepository.lookupPnr(pnr);
+  return res.kind === "found" ? res.booking : null;
+}
+
+function filterAlternativesByPreferences(
+  allOptions: AlternativeJourneyOption[],
+  prefs: AlternativePreferences
+): AlternativeJourneyOption[] {
+  const selectedCategories = new Set<AlternativeCategory>([
+    "same_date_direct",
+  ]);
+  if (prefs.travelClass) selectedCategories.add("different_class");
+  if (prefs.nearbyBoarding) selectedCategories.add("nearby_boarding");
+  if (prefs.nearbyDestination) selectedCategories.add("nearby_destination");
+  if (prefs.travelDate) selectedCategories.add("alternate_date");
+  if (prefs.connectingTrains) selectedCategories.add("connecting");
+
+  return allOptions.filter((option) => {
+    if (!selectedCategories.has(option.category)) {
+      return false;
+    }
+    if (
+      prefs.budget &&
+      prefs.maxBudgetInr &&
+      option.estimatedFareInr > prefs.maxBudgetInr
+    ) {
+      return false;
+    }
+    if (
+      prefs.maxDuration &&
+      prefs.maxDurationHours &&
+      option.durationMinutes > prefs.maxDurationHours * 60
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function buildAlternativesPreferencesTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const replyText = isHi
+    ? `**वैकल्पिक ट्रेनें और रूट खोजें**
+
+हमने आपके PNR (**${booking.pnr}**) से यह विवरण पहले ही ले लिया है:
+• **मार्ग:** ${booking.sourceNameHi} (${booking.sourceCode}) → ${booking.destinationNameHi} (${booking.destinationCode})
+• **तारीख और श्रेणी:** ${booking.journeyDate} • ${booking.travelClass}
+
+कृपया अपनी लचीलापन (flexibility) चुनें ताकि बेहतर विकल्प दिखा सकें:`
+    : `**Find Alternative Trains & Routes**
+
+Using your PNR (**${booking.pnr}**), we already know:
+• **Route:** ${booking.sourceName} (${booking.sourceCode}) → ${booking.destinationName} (${booking.destinationCode})
+• **Date & Class:** ${booking.journeyDate} • ${booking.travelClass}
+
+Select what you are flexible about below:`;
+
+  return {
+    nextState: {
+      ...state,
+      step: "alternatives_prefs",
+    },
+    replyText,
+    card: {
+      kind: "alternatives_preferences",
+      booking,
+      title: isHi ? "यात्रा प्राथमिकताएं चुनें" : "Select Travel Flexibility",
+      subtitle: isHi
+        ? "जो विकल्प आपके लिए सुविधाजनक हों उन्हें चुनें और 'वैकल्पिक ट्रेनें दिखाएं' दबाएं।"
+        : "Toggle any options you are flexible with, then tap Show Alternatives.",
+      preferences: state.alternativePrefs,
+    },
+    quickReplies: isHi
+      ? [
+          {
+            label: "सभी उपलब्ध विकल्प दिखाएं",
+            value: "show alternatives",
+            prominent: true,
+          },
+          { label: "टिकट विकल्पों पर वापस जाएं", value: "back to options" },
+        ]
+      : [
+          {
+            label: "Show Matching Alternatives",
+            value: "show alternatives",
+            prominent: true,
+          },
+          { label: "Back to Ticket Options", value: "back to options" },
+        ],
+  };
+}
+
+export function buildAlternativesResultsTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  prefs: AlternativePreferences,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const allOptions = mockRailwayRepository.getAlternativesForBooking(booking);
+  const filtered = filterAlternativesByPreferences(allOptions, prefs);
+  const alternatives = filtered.length > 0 ? filtered : allOptions.slice(0, 3);
+
+  const replyText = isHi
+    ? `**वैकल्पिक यात्रा विकल्प**
+
+• मार्ग: **${booking.sourceNameHi} (${booking.sourceCode}) → ${booking.destinationNameHi} (${booking.destinationCode})**
+• ${alternatives.length} विकल्प मिले हैं।
+• नोट: यहां दिखाई गई सीट उपलब्धता केवल डेमो डेटा है; पूर्ण रीयल-टाइम अनुशंसाएं **Phase 4** में उपलब्ध होंगी।`
+    : `**Alternative Journeys**
+
+• Route: **${booking.sourceName} (${booking.sourceCode}) → ${booking.destinationName} (${booking.destinationCode})**
+• Found **${alternatives.length}** options matching your criteria.
+• Note: Seat availability shown here uses sample data for demonstration; full live recommendations are planned for **Phase 4**.`;
+
+  return {
+    nextState: {
+      ...state,
+      step: "alternatives_results",
+      alternativePrefs: prefs,
+    },
+    replyText,
+    card: {
+      kind: "alternatives_results",
+      booking,
+      title: isHi ? "वैकल्पिक ट्रेनें और रूट" : "Alternative Trains & Routes",
+      subtitle: isHi
+        ? "विकल्पों की तुलना करें या बुकिंग के लिए आधिकारिक IRCTC वेबसाइट पर जाएं।"
+        : "Compare options side-by-side or open the official IRCTC website to book.",
+      preferences: prefs,
+      alternatives,
+    },
+    quickReplies: isHi
+      ? [
+          { label: "प्राथमिकताएं बदलें", value: "find alternatives" },
+          {
+            label: "IRCTC पर बुक करें",
+            value: "visit irctc",
+            externalUrl: OFFICIAL_IRCTC_URL,
+          },
+          { label: "टिकट विकल्पों पर वापस जाएं", value: "back to options" },
+        ]
+      : [
+          { label: "Adjust Preferences", value: "find alternatives" },
+          {
+            label: "Book on IRCTC",
+            value: "visit irctc",
+            externalUrl: OFFICIAL_IRCTC_URL,
+          },
+          { label: "Back to Ticket Options", value: "back to options" },
+        ],
+  };
+}
+
+function buildConfirmationChancesTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const bullets = isHi
+    ? [
+        "**विश्वसनीय कन्फर्मेशन अनुमान अभी उपलब्ध नहीं हैं।**",
+        "सटीक अनुमान के लिए विश्वसनीय **ऐतिहासिक रेलवे डेटा** की आवश्यकता होती है (जो Phase 1.1 में जुड़ा नहीं है)।",
+        "RailSaathi बिना प्रमाणित डेटा के अनुमानित प्रतिशत या गारंटी नहीं दिखाता।",
+        "जब तक टिकट कन्फर्म न हो, वैकल्पिक ट्रेनें देखना एक सुरक्षित कदम है।",
+      ]
+    : [
+        "**Reliable confirmation estimates are not yet available.**",
+        "Accurate predictions require **reliable historical railway data**, which is not connected in Phase 1.1.",
+        "RailSaathi does not display guessed percentages or guarantee ticket confirmation.",
+        "Exploring alternative trains remains the safest way to reduce travel uncertainty.",
+      ];
+
+  const knowMore: KnowMoreSection = {
+    title: isHi
+      ? "भविष्य के प्रेडिक्शन मॉडल में शामिल कारक"
+      : "Factors Planned for Future Prediction Model",
+    bullets: isHi
+      ? [
+          "ऐतिहासिक कन्फर्मेशन पैटर्न और पिछले रद्दीकरण रुझान",
+          "ट्रेन नंबर, मार्ग, यात्रा श्रेणी और बुकिंग कोटा",
+          "वेटिंग लिस्ट प्रकार (GNWL/RLWL/PQWL/TQWL/RQWL) और वर्तमान स्थिति",
+          "प्रस्थान में शेष दिन, सप्ताह का दिन और मौसमी मांग",
+        ]
+      : [
+          "Historical confirmation patterns and historical cancellations",
+          "Train number, travel route, travel class, and booking quota",
+          "Waiting list type (GNWL/RLWL/PQWL/TQWL/RQWL) and current WL position",
+          "Days remaining before departure, day of the week, and seasonal demand",
+        ],
+  };
+
+  return {
+    nextState: { ...state, step: "subview" },
+    replyText: [
+      isHi ? "**कन्फर्मेशन संभावना जांच**" : "**Confirmation Chances**",
+      ...bullets.map((b) => `• ${b}`),
+    ].join("\n"),
+    card: {
+      kind: "confirmation_chances",
+      booking,
+      title: isHi
+        ? "कन्फर्मेशन संभावना (डेटा आवश्यक)"
+        : "Confirmation Probability (Historical Data Required)",
+      bullets,
+      knowMore,
+    },
+    quickReplies: [
+      {
+        label: isHi
+          ? "वैकल्पिक ट्रेनें खोजें"
+          : "Find Alternative Trains and Routes",
+        value: "find alternatives",
+        prominent: true,
+      },
+      ...getAllNavigationQuickReplies(lang, true),
+    ],
+  };
+}
+
+function buildTrackPnrTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const bullets = isHi
+    ? [
+        `**PNR:** ${booking.pnr} (${booking.trainNumber} ${booking.trainNameHi})`,
+        `**बुकिंग स्थिति:** ${booking.bookingStatus}`,
+        `**वर्तमान स्थिति:** ${booking.currentStatus}`,
+        `**चार्ट स्थिति:** ${getChartStatusLabel(booking.chartStatus, lang)}`,
+        "नोट: लाइव PNR ट्रैकिंग और स्वचालित अलर्ट अभी सक्रिय नहीं हैं; आधिकारिक IRCTC/NTES पर ताज़ा स्थिति जांचें।",
+      ]
+    : [
+        `**PNR:** ${booking.pnr} (${booking.trainNumber} ${booking.trainName})`,
+        `**Booking Status:** ${booking.bookingStatus}`,
+        `**Current Status:** ${booking.currentStatus}`,
+        `**Chart Status:** ${getChartStatusLabel(booking.chartStatus, lang)}`,
+        "Note: Live PNR polling and automated alerts are planned for a later phase; verify live status on official IRCTC/NTES.",
+      ];
+
+  return {
+    nextState: { ...state, step: "subview" },
+    replyText: [
+      isHi ? "**PNR ट्रैकिंग स्थिति**" : "**PNR Status Summary**",
+      ...bullets.map((b) => `• ${b}`),
+    ].join("\n"),
+    card: {
+      kind: "pnr_tracking_preview",
+      booking,
+      title: isHi ? "PNR स्थिति सारांश" : "PNR Status Summary",
+      bullets,
+    },
+    quickReplies: getAllNavigationQuickReplies(lang, true),
+  };
+}
+
+function buildTrackTrainTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const tracking = mockRailwayRepository.getTrackingPreview(booking);
+  const replyText = isHi
+    ? `**ट्रेन ट्रैकिंग झलक**
+
+• **ट्रेन:** ${booking.trainNumber} ${booking.trainNameHi}
+• **वर्तमान स्थान:** ${tracking.currentLocationHi}
+• **पिछला स्टेशन:** ${tracking.lastCrossedStation}
+• **अगला स्टेशन:** ${tracking.nextStation} (अनुमानित: ${tracking.estimatedArrival})
+• लाइव रेलवे ट्रैकिंग अभी सक्रिय नहीं है — यह आगामी सुविधा की झलक है।`
+    : `**Train Tracking Preview**
+
+• **Train:** ${booking.trainNumber} ${booking.trainName}
+• **Location:** ${tracking.currentLocation}
+• **Last Crossed:** ${tracking.lastCrossedStation}
+• **Next Station:** ${tracking.nextStation} (Est: ${tracking.estimatedArrival})
+• Live railway tracking is not operational yet — this is a preview of the upcoming companion view.`;
+
+  return {
+    nextState: { ...state, step: "subview" },
+    replyText,
+    card: {
+      kind: "train_tracking_preview",
+      booking,
+      tracking,
+      title: isHi ? "ट्रेन ट्रैकिंग झलक" : "Train Tracking Companion",
+    },
+    quickReplies: getAllNavigationQuickReplies(lang, true),
+  };
+}
+
+function buildArrivalReminderTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage,
+  selectedMinutes: 15 | 30 | null = state.reminderMinutes
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const dest = isHi
+    ? `${booking.destinationNameHi} (${booking.destinationCode})`
+    : `${booking.destinationName} (${booking.destinationCode})`;
+
+  const bullets = isHi
+    ? [
+        `**गंतव्य स्टेशन:** ${dest} (निर्धारित आगमन: ${booking.arrivalTime})`,
+        selectedMinutes
+          ? `**चुनी गई प्राथमिकता:** आगमन से **${selectedMinutes} मिनट पहले**।`
+          : "कृपया नीचे **15 मिनट** या **30 मिनट** पहले का रिमाइंडर चुनें।",
+        "भविष्य में यह रिमाइंडर ट्रेन की वास्तविक देरी के अनुसार अपने आप अपडेट होगा।",
+        "**सीमा:** ब्राउज़र बंद होने या फोन लॉक होने पर अलार्म नहीं बजेगा; बैकग्राउंड अलार्म के लिए अतिरिक्त अनुमतियों की आवश्यकता होगी।",
+      ]
+    : [
+        `**Destination Station:** ${dest} (Scheduled arrival: ${booking.arrivalTime})`,
+        selectedMinutes
+          ? `**Selected Preference:** **${selectedMinutes} minutes before arrival**.`
+          : "Choose **15 minutes** or **30 minutes** before arrival below.",
+        "In future phases, this reminder will adjust dynamically for actual train delays.",
+        "**Limitation:** This will **not** ring when your browser is closed or phone is locked; reliable background alarms require additional permissions in a later phase.",
+      ];
+
+  return {
+    nextState: {
+      ...state,
+      step: "arrival_reminder",
+      reminderMinutes: selectedMinutes,
+    },
+    replyText: [
+      isHi ? "**गंतव्य आगमन रिमाइंडर**" : "**Destination Arrival Reminder**",
+      ...bullets.map((b) => `• ${b}`),
+    ].join("\n"),
+    card: {
+      kind: "arrival_reminder",
+      booking,
+      selectedMinutes,
+      title: isHi ? "गंतव्य आगमन रिमाइंडर" : "Destination Arrival Reminder",
+      bullets,
+    },
+    quickReplies: isHi
+      ? [
+          { label: "15 मिनट पहले", value: "reminder 15" },
+          { label: "30 मिनट पहले", value: "reminder 30" },
+          ...getAllNavigationQuickReplies(lang, true),
+        ]
+      : [
+          { label: "15 Minutes Before Arrival", value: "reminder 15" },
+          { label: "30 Minutes Before Arrival", value: "reminder 30" },
+          ...getAllNavigationQuickReplies(lang, true),
+        ],
+  };
+}
+
+function buildReservationChartTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage
+): ChatTurnResult {
+  const isHi = lang === "hi";
+  const chart = mockRailwayRepository.getReservationChart(booking);
+  const statusText = getChartStatusLabel(chart.chartStatus, lang);
+
+  const replyText = isHi
+    ? `**रिजर्वेशन चार्ट**
+
+• **ट्रेन:** ${booking.trainNumber} ${booking.trainNameHi}
+• **चार्ट स्थिति:** ${statusText}
+• **मार्ग खंड:** ${chart.boardingStation} → ${chart.destinationStation}
+• **गोपनीयता:** कोई यात्री नाम नहीं दिखाया गया है; लाइव चार्ट के लिए आधिकारिक IRCTC वेबसाइट देखें।`
+    : `**Reservation Chart**
+
+• **Train:** ${booking.trainNumber} ${booking.trainName}
+• **Chart Status:** ${statusText}
+• **Segment:** ${chart.boardingStation} → ${chart.destinationStation}
+• **Privacy:** No real passenger names are shown. Live charts can be checked on the official IRCTC charts portal.`;
+
+  return {
+    nextState: { ...state, step: "subview" },
+    replyText,
+    card: {
+      kind: "reservation_chart",
+      booking,
+      chart,
+      title: isHi ? "रिजर्वेशन चार्ट" : "Reservation Chart",
+    },
+    quickReplies: [
+      {
+        label: isHi
+          ? "आधिकारिक IRCTC चार्ट देखें"
+          : "Open Official IRCTC Charts",
+        value: "visit irctc charts",
+        externalUrl: OFFICIAL_IRCTC_CHARTS_URL,
+      },
+      ...getAllNavigationQuickReplies(lang, true),
+    ],
+  };
+}
+
+function buildContextualSubActionTurn(
+  state: ChatState,
+  booking: MockBookingRecord,
+  lang: ChatLanguage,
+  intent:
+    | "understand_status"
+    | "understand_rac"
+    | "what_should_i_do"
+    | "refund_process"
+    | "cancellation_status"
+    | "coach_berth"
+    | "journey_details"
+): ChatTurnResult {
+  const isHi = lang === "hi";
+
+  if (intent === "coach_berth") {
+    const coachLines = booking.passengers.map((p) =>
+      isHi
+        ? `• **${p.passengerLabelHi}:** ${p.currentStatus} ${p.coach ? `— कोच **${p.coach}**, बर्थ **${p.berth}** (${p.berthType ?? ""})` : ""}`
+        : `• **${p.passengerLabel}:** ${p.currentStatus} ${p.coach ? `— Coach **${p.coach}**, Berth **${p.berth}** (${p.berthType ?? ""})` : ""}`
+    );
+    return {
+      nextState: { ...state, step: "subview" },
+      replyText: [
+        isHi ? "**कोच और बर्थ विवरण**" : "**Coach & Berth Details**",
+        ...coachLines,
+      ].join("\n"),
+      card: {
+        kind: "status_explanation",
+        title: isHi ? "कोच और बर्थ विवरण" : "Coach & Berth Details",
+        tone: booking.colorTone,
+        badgeText: booking.currentStatus,
+        bullets: coachLines.map((l) => l.replace(/^• /, "")),
+      },
+      quickReplies: getAllNavigationQuickReplies(lang, true),
+    };
+  }
+
+  if (intent === "journey_details") {
+    const bullets = isHi
+      ? [
+          `**ट्रेन:** ${booking.trainNumber} ${booking.trainNameHi}`,
+          `**बोर्डिंग:** ${booking.sourceNameHi} (${booking.sourceCode}) — ${booking.departureTime}`,
+          `**गंतव्य:** ${booking.destinationNameHi} (${booking.destinationCode}) — ${booking.arrivalTime}`,
+          `**तारीख और अवधि:** ${booking.journeyDate} • ${booking.duration}`,
+          `**श्रेणी / कोटा / प्रकार:** ${booking.travelClass} • ${booking.bookingQuota} • ${booking.ticketType}`,
+        ]
+      : [
+          `**Train:** ${booking.trainNumber} ${booking.trainName}`,
+          `**Boarding:** ${booking.sourceName} (${booking.sourceCode}) at ${booking.departureTime}`,
+          `**Destination:** ${booking.destinationName} (${booking.destinationCode}) at ${booking.arrivalTime}`,
+          `**Date & Duration:** ${booking.journeyDate} • ${booking.duration}`,
+          `**Class / Quota / Type:** ${booking.travelClass} • ${booking.bookingQuota} • ${booking.ticketType}`,
+        ];
+    return {
+      nextState: { ...state, step: "subview" },
+      replyText: [
+        isHi ? "**यात्रा विवरण**" : "**Journey Details**",
+        ...bullets.map((b) => `• ${b}`),
+      ].join("\n"),
+      card: {
+        kind: "status_explanation",
+        title: isHi ? "यात्रा विवरण" : "Journey Details",
+        tone: booking.colorTone,
+        badgeText: `${booking.sourceCode} → ${booking.destinationCode}`,
+        bullets,
+      },
+      quickReplies: getAllNavigationQuickReplies(lang, true),
+    };
+  }
+
+  if (intent === "refund_process" || intent === "cancellation_status") {
+    const isCancelled = booking.statusCode === "CAN";
+    const bullets = isHi
+      ? isCancelled
+        ? [
+            `**रद्दीकरण स्थिति:** PNR **${booking.pnr}** रद्द (${booking.currentStatus}) है।`,
+            `**मूल बुकिंग स्थिति:** ${booking.bookingStatus}`,
+            "**ई-टिकट रिफंड:** रद्दीकरण शुल्क कटने के बाद शेष राशि 3–7 कार्यदिवसों में मूल खाते में वापस आती है।",
+            "**काउंटर टिकट:** यदि काउंटर से बुक किया गया है, तो रिफंड रेलवे PRS काउंटर से लेना होता है।",
+          ]
+        : [
+            "**पूर्णतः वेटलिस्ट ई-टिकट:** चार्ट बनने के बाद भी कन्फर्म न होने पर यह स्वतः रद्द हो जाता है।",
+            "**रिफंड समय:** पूरा किराया (नियमानुसार सेवा/क्लर्केज कटौती के बाद) मूल भुगतान माध्यम में स्वतः वापस आता है।",
+            "**सत्यापन:** लाइव रिफंड स्टेटस के लिए आधिकारिक IRCTC वेबसाइट या ऐप देखें।",
+          ]
+      : isCancelled
+        ? [
+            `**Cancellation Status:** PNR **${booking.pnr}** is Cancelled (${booking.currentStatus}).`,
+            `**Original Booking Status:** ${booking.bookingStatus}`,
+            "**E-Ticket Refund:** Refund (after applicable cancellation charges) is credited to the original payment source within ~3–7 working days.",
+            "**Counter Ticket:** Counter tickets must be cancelled and refunded at a railway PRS counter within official timelines.",
+          ]
+        : [
+            "**Fully Waitlisted E-Ticket:** Automatically cancelled after chart preparation if no berth/RAC is allotted.",
+            "**Automatic Refund:** Refund is initiated automatically to your original payment method after applicable clerkage charges.",
+            "**Verify Official Status:** Always check your IRCTC booking history for exact refund credit status.",
+          ];
+
+    return {
+      nextState: { ...state, step: "subview" },
+      replyText: [
+        isHi ? "**रद्दीकरण और रिफंड मार्गदर्शन**" : "**Cancellation & Refund Guidance**",
+        ...bullets.map((b) => `• ${b}`),
+      ].join("\n"),
+      card: {
+        kind: "status_explanation",
+        title: isHi
+          ? intent === "cancellation_status"
+            ? "रद्दीकरण स्थिति"
+            : "रिफंड प्रक्रिया"
+          : intent === "cancellation_status"
+            ? "Cancellation Status"
+            : "Refund Process",
+        tone: "red",
+        badgeText: booking.statusCode,
+        bullets,
+        externalLink: {
+          label: isHi
+            ? "आधिकारिक IRCTC वेबसाइट खोलें"
+            : "Visit Official IRCTC Website",
+          url: OFFICIAL_IRCTC_URL,
+        },
+      },
+      quickReplies: [
+        {
+          label: isHi
+            ? "वैकल्पिक ट्रेनें खोजें"
+            : "Find Alternative Trains and Routes",
+          value: "find alternatives",
+          prominent: true,
+        },
+        ...getAllNavigationQuickReplies(lang, true),
+      ],
+    };
+  }
+
+  if (intent === "what_should_i_do") {
+    const bullets = isHi
+      ? booking.statusCode === "MIXED"
+        ? [
+            "सबसे पहले हर यात्री की अलग स्थिति देखें कि कौन कन्फर्म है और कौन वेटलिस्ट में।",
+            "मिश्रित स्थिति और टिकट प्रकार (ई-टिकट/काउंटर) के अनुसार आधिकारिक रेलवे बोर्डिंग नियम जांचें।",
+            "वेटलिस्ट यात्री के लिए पहले से वैकल्पिक ट्रेन या अगली तारीख के विकल्प तैयार रखें।",
+          ]
+        : [
+            "चार्ट तैयार होने से पहले बैकअप के रूप में **वैकल्पिक ट्रेनें** जरूर देख लें।",
+            "तत्काल (Tatkal) या अन्य श्रेणी में उपलब्धता की तुलना करें।",
+            "बिना विश्वसनीय डेटा के किसी अनुमान पर तुरंत पुराना टिकट रद्द न करें; पहले आधिकारिक IRCTC पर स्थिति जांचें।",
+          ]
+      : booking.statusCode === "MIXED"
+        ? [
+            "Check each passenger's individual status (confirmed vs RAC vs waitlisted).",
+            "Verify boarding rules for mixed-status tickets on official IRCTC/railway guidelines before travel.",
+            "Search alternative trains now so waitlisted passengers have a safe backup plan.",
+          ]
+        : [
+            "Explore **alternative trains and routes** early so you are not stuck right before chart preparation.",
+            "Check nearby boarding/destination stations or alternate travel classes.",
+            "Do not cancel or rebook hastily without checking official IRCTC availability first.",
+          ];
+
+    return {
+      nextState: { ...state, step: "subview" },
+      replyText: [
+        isHi ? "**अगला सही कदम क्या हो?**" : "**What Should I Do?**",
+        ...bullets.map((b) => `• ${b}`),
+      ].join("\n"),
+      card: {
+        kind: "status_explanation",
+        title: isHi ? "सुझाए गए अगले कदम" : "Recommended Next Steps",
+        tone: booking.colorTone,
+        badgeText: booking.currentStatus,
+        bullets,
+      },
+      quickReplies: [
+        {
+          label: isHi
+            ? "वैकल्पिक ट्रेनें खोजें"
+            : "Find Alternative Trains and Routes",
+          value: "find alternatives",
+          prominent: true,
+        },
+        ...getAllNavigationQuickReplies(lang, true),
+      ],
+    };
+  }
+
+  // understand_status or understand_rac
+  const { bullets, knowMore } = buildTicketMeaning(booking, lang);
+  return {
+    nextState: { ...state, step: "subview" },
+    replyText: [
+      isHi ? "**टिकट स्थिति की सरल व्याख्या**" : "**Ticket Status Explanation**",
+      ...bullets.map((b) => `• ${b}`),
+    ].join("\n"),
+    card: {
+      kind: "status_explanation",
+      title:
+        intent === "understand_rac"
+          ? isHi
+            ? "RAC स्थिति की व्याख्या"
+            : "Understanding RAC Status"
+          : isHi
+            ? "आपकी टिकट स्थिति की व्याख्या"
+            : "Understanding Your Ticket Status",
+      tone: booking.colorTone,
+      badgeText: booking.currentStatus,
+      bullets,
+      knowMore,
+    },
+    quickReplies: getAllNavigationQuickReplies(lang, true),
+  };
+}
+
 /**
- * Handles explicit UI action buttons (Help, Change Language, Restart Conversation).
+ * Handles explicit UI action buttons (Help, Change Language, Restart, Main Menu, etc.).
  */
 export function runChatAction(
   state: ChatState,
   action: ChatActionType
 ): ChatTurnResult {
+  const activeLanguage: ChatLanguage = state.language ?? "en";
+  const booking = getActiveBooking(state.activePnr);
+
   if (action === "restart") {
     return {
       nextState: createInitialChatState(),
@@ -242,27 +1450,56 @@ export function runChatAction(
   if (action === "change_language") {
     return {
       nextState: {
+        ...state,
         step: "awaiting_language",
         language: null,
         activePnr: null,
       },
-      replyText: getChangeLanguagePrompt(),
+      replyText: `Please choose your preferred language:\nकृपया अपनी पसंदीदा भाषा चुनें:`,
       quickReplies: LANGUAGE_PROMPT_QUICK_REPLIES,
     };
   }
 
-  // Help keeps current step and language intact.
-  const quickReplies =
-    state.step === "awaiting_language"
-      ? LANGUAGE_PROMPT_QUICK_REPLIES
-      : state.step === "awaiting_pnr"
-        ? DEMO_PNR_QUICK_REPLIES[state.language ?? "en"]
-        : POST_TICKET_QUICK_REPLIES[state.language ?? "en"];
+  if (action === "enter_pnr" || action === "main_menu") {
+    return {
+      nextState: {
+        ...state,
+        step: "awaiting_pnr",
+        language: activeLanguage,
+        activePnr: null,
+      },
+      replyText: getAskPnrMessage(activeLanguage),
+      quickReplies: getDemoPnrQuickReplies(),
+    };
+  }
+
+  if ((action === "view_ticket" || action === "back_to_options") && booking) {
+    return buildTicketTurnResult(state, booking, activeLanguage);
+  }
+
+  if (action === "help") {
+    const quickReplies =
+      state.step === "awaiting_language"
+        ? LANGUAGE_PROMPT_QUICK_REPLIES
+        : state.step === "awaiting_pnr" || !booking
+          ? getDemoPnrQuickReplies()
+          : getContextualQuickRepliesForBooking(booking, activeLanguage);
+
+    return {
+      nextState: state,
+      replyText: getHelpMessage(state.language),
+      quickReplies,
+    };
+  }
 
   return {
-    nextState: state,
-    replyText: getHelpMessage(state.language),
-    quickReplies,
+    nextState: {
+      ...state,
+      step: "awaiting_pnr",
+      language: activeLanguage,
+    },
+    replyText: getAskPnrMessage(activeLanguage),
+    quickReplies: getDemoPnrQuickReplies(),
   };
 }
 
@@ -308,48 +1545,277 @@ export function processChatInput(
     if (!chosenLanguage) {
       return {
         nextState: state,
-        replyText: getLanguageSelectionFallback(),
+        replyText: `Please select a language to begin: tap **English** or **हिंदी**, or type **1** or **2**.\n\nकृपया शुरू करने के लिए भाषा चुनें: **English** या **हिंदी** पर टैप करें, या **1** या **2** लिखें।`,
         quickReplies: LANGUAGE_PROMPT_QUICK_REPLIES,
       };
     }
 
     return {
       nextState: {
+        ...state,
         step: "awaiting_pnr",
         language: chosenLanguage,
         activePnr: null,
       },
       replyText: getAskPnrMessage(chosenLanguage),
-      quickReplies: DEMO_PNR_QUICK_REPLIES[chosenLanguage],
+      quickReplies: getDemoPnrQuickReplies(),
     };
   }
 
   const activeLanguage: ChatLanguage = state.language ?? "en";
+
+  if (
+    normalized === "main menu" ||
+    normalized === "menu" ||
+    trimmed === "मुख्य मेनू"
+  ) {
+    return runChatAction(state, "main_menu");
+  }
+
+  if (
+    normalized === "enter another pnr" ||
+    normalized === "new pnr" ||
+    trimmed === "दूसरा PNR दर्ज करें"
+  ) {
+    return runChatAction(state, "enter_pnr");
+  }
+
+  // If user types a 10-digit PNR at any step after language selection, look it up!
+  if (/^\d{10}$/.test(trimmed)) {
+    const lookup = mockRailwayRepository.lookupPnr(trimmed);
+
+    if (lookup.kind === "error") {
+      const bullets =
+        activeLanguage === "hi"
+          ? [
+              `PNR **${lookup.pnr}** का डेटा अभी प्राप्त नहीं हो सका (${lookup.errorCode})।`,
+              lookup.reasonHi,
+              "कृपया पुनः प्रयास करें या दूसरा डेमो PNR आज़माएं।",
+            ]
+          : [
+              `Unable to retrieve details for PNR **${lookup.pnr}** (${lookup.errorCode}).`,
+              lookup.reasonEn,
+              "Please retry or choose another demonstration PNR.",
+            ];
+      return {
+        nextState: {
+          ...state,
+          step: "awaiting_pnr",
+          activePnr: null,
+        },
+        replyText: [
+          activeLanguage === "hi"
+            ? "**डेटा प्राप्त करने में त्रुटि**"
+            : "**Unable to Retrieve PNR Details**",
+          ...bullets.map((b) => `• ${b}`),
+        ].join("\n"),
+        card: {
+          kind: "retrieval_error",
+          pnr: lookup.pnr,
+          errorCode: lookup.errorCode,
+          title:
+            activeLanguage === "hi"
+              ? "PNR डेटा प्राप्त नहीं हो सका"
+              : "Data Retrieval Failed",
+          bullets,
+        },
+        quickReplies: [
+          {
+            label:
+              activeLanguage === "hi"
+                ? `पुनः प्रयास करें (${lookup.pnr})`
+                : `Retry (${lookup.pnr})`,
+            value: lookup.pnr,
+          },
+          ...getDemoPnrQuickReplies().slice(0, 3),
+        ],
+      };
+    }
+
+    if (lookup.kind === "not_found") {
+      return {
+        nextState: {
+          ...state,
+          step: "awaiting_pnr",
+          activePnr: null,
+        },
+        replyText: getUnknownPnrMessage(activeLanguage),
+        quickReplies: getDemoPnrQuickReplies(),
+      };
+    }
+
+    return buildTicketTurnResult(
+      {
+        ...state,
+        alternativePrefs: createDefaultAlternativePreferences(),
+        reminderMinutes: null,
+      },
+      lookup.booking,
+      activeLanguage
+    );
+  }
+
+  const activeBooking = getActiveBooking(state.activePnr);
+
+  // Handle contextual actions when a ticket is active
+  if (activeBooking) {
+    if (
+      normalized === "back to options" ||
+      normalized === "view ticket" ||
+      trimmed === "टिकट विकल्पों पर वापस जाएं" ||
+      trimmed === "टिकट विवरण फिर से देखें"
+    ) {
+      return buildTicketTurnResult(state, activeBooking, activeLanguage);
+    }
+
+    if (
+      normalized === "find alternatives" ||
+      normalized === "find alternative trains and routes" ||
+      normalized === "find alternative journeys" ||
+      normalized === "alternatives"
+    ) {
+      return buildAlternativesPreferencesTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (normalized === "show alternatives") {
+      return buildAlternativesResultsTurn(
+        state,
+        activeBooking,
+        state.alternativePrefs,
+        activeLanguage
+      );
+    }
+
+    if (
+      normalized === "confirmation chances" ||
+      normalized === "check confirmation chances"
+    ) {
+      return buildConfirmationChancesTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (normalized === "track pnr" || normalized === "track my pnr") {
+      return buildTrackPnrTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (normalized === "track train" || normalized === "track my train") {
+      return buildTrackTrainTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (
+      normalized === "arrival reminder" ||
+      normalized === "set arrival reminder"
+    ) {
+      return buildArrivalReminderTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (normalized === "reminder 15" || normalized === "15") {
+      return buildArrivalReminderTurn(state, activeBooking, activeLanguage, 15);
+    }
+
+    if (normalized === "reminder 30" || normalized === "30") {
+      return buildArrivalReminderTurn(state, activeBooking, activeLanguage, 30);
+    }
+
+    if (
+      normalized === "reservation chart" ||
+      normalized === "view reservation chart"
+    ) {
+      return buildReservationChartTurn(state, activeBooking, activeLanguage);
+    }
+
+    if (
+      normalized === "understand status" ||
+      normalized === "understand my ticket status"
+    ) {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "understand_status"
+      );
+    }
+
+    if (normalized === "understand rac") {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "understand_rac"
+      );
+    }
+
+    if (normalized === "what should i do") {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "what_should_i_do"
+      );
+    }
+
+    if (
+      normalized === "refund process" ||
+      normalized === "understand refund process"
+    ) {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "refund_process"
+      );
+    }
+
+    if (
+      normalized === "cancellation status" ||
+      normalized === "view cancellation status"
+    ) {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "cancellation_status"
+      );
+    }
+
+    if (
+      normalized === "coach berth" ||
+      normalized === "view coach and berth details"
+    ) {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "coach_berth"
+      );
+    }
+
+    if (
+      normalized === "journey details" ||
+      normalized === "view journey details"
+    ) {
+      return buildContextualSubActionTurn(
+        state,
+        activeBooking,
+        activeLanguage,
+        "journey_details"
+      );
+    }
+  }
 
   // Validate PNR strictly as a string so leading zeros are never lost.
   if (!isValidPnrFormat(trimmed)) {
     return {
       nextState: state,
       replyText: getInvalidPnrFormatMessage(activeLanguage),
-      quickReplies: DEMO_PNR_QUICK_REPLIES[activeLanguage],
-    };
-  }
-
-  if (trimmed !== DEMO_PNR) {
-    return {
-      nextState: state,
-      replyText: getUnknownPnrMessage(activeLanguage),
-      quickReplies: DEMO_PNR_QUICK_REPLIES[activeLanguage],
+      quickReplies: activeBooking
+        ? getContextualQuickRepliesForBooking(activeBooking, activeLanguage)
+        : getDemoPnrQuickReplies(),
     };
   }
 
   return {
-    nextState: {
-      step: "ticket_shown",
-      language: activeLanguage,
-      activePnr: DEMO_PNR,
-    },
-    replyText: getDemoTicketExplanation(activeLanguage),
-    quickReplies: POST_TICKET_QUICK_REPLIES[activeLanguage],
+    nextState: state,
+    replyText: getUnknownPnrMessage(activeLanguage),
+    quickReplies: getDemoPnrQuickReplies(),
   };
 }

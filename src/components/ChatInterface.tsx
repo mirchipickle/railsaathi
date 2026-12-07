@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ChatCardRenderer, FormattedText } from "@/components/ChatCards";
+import { DEMO_PNR_CATALOG, mockRailwayRepository } from "@/lib/mockRailwayData";
 import {
   BILINGUAL_WELCOME_MESSAGE,
+  buildAlternativesResultsTurn,
   createInitialChatState,
   LANGUAGE_PROMPT_QUICK_REPLIES,
   processChatInput,
   runChatAction,
+  type AlternativePreferences,
   type ChatActionType,
+  type ChatResponseCard,
   type ChatState,
   type ChatTurnResult,
   type QuickReplyOption,
@@ -18,6 +23,7 @@ interface ChatMessage {
   id: string;
   sender: "bot" | "user";
   text: string;
+  card?: ChatResponseCard;
   timestamp: string;
 }
 
@@ -50,14 +56,25 @@ export function ChatInterface() {
     LANGUAGE_PROMPT_QUICK_REPLIES
   );
   const [inputValue, setInputValue] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [showDemoPnrDrawer, setShowDemoPnrDrawer] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef<number>(2);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Automatically scroll to the latest message whenever conversation updates.
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, quickReplies, isLoading]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingTimerRef.current) {
+        clearTimeout(pendingTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeLang = chatState.language;
   const isHindi = activeLang === "hi";
@@ -77,6 +94,7 @@ export function ChatInterface() {
           id: botId,
           sender: "bot",
           text: result.replyText,
+          card: result.card,
           timestamp,
         },
       ]);
@@ -97,6 +115,7 @@ export function ChatInterface() {
         id: botId,
         sender: "bot",
         text: result.replyText,
+        card: result.card,
         timestamp,
       },
     ]);
@@ -105,20 +124,62 @@ export function ChatInterface() {
 
   function handleSendMessage(rawText: string, displayLabel?: string) {
     const trimmed = rawText.trim();
-    if (!trimmed) {
+    if (!trimmed || isLoading) {
+      return;
+    }
+
+    setShowDemoPnrDrawer(false);
+    setInputValue("");
+
+    const isPnrLookup =
+      chatState.step !== "awaiting_language" && /^\d{10}$/.test(trimmed);
+
+    if (isPnrLookup) {
+      setIsLoading(true);
+      pendingTimerRef.current = setTimeout(() => {
+        const result = processChatInput(chatState, trimmed);
+        setIsLoading(false);
+        applyTurnResult(displayLabel ?? trimmed, result, formatCurrentTime());
+        inputRef.current?.focus();
+      }, 180);
       return;
     }
 
     const result = processChatInput(chatState, trimmed);
     applyTurnResult(displayLabel ?? trimmed, result, formatCurrentTime());
-    setInputValue("");
     inputRef.current?.focus();
   }
 
   function handleActionClick(action: ChatActionType, userLabel: string) {
+    if (isLoading) return;
+    setShowDemoPnrDrawer(false);
     const result = runChatAction(chatState, action);
     applyTurnResult(userLabel, result, formatCurrentTime());
     inputRef.current?.focus();
+  }
+
+  function handleSubmitPreferences(prefs: AlternativePreferences) {
+    if (!chatState.activePnr || isLoading) return;
+    const lookup = mockRailwayRepository.lookupPnr(chatState.activePnr);
+    if (lookup.kind !== "found") return;
+
+    const result = buildAlternativesResultsTurn(
+      chatState,
+      lookup.booking,
+      prefs,
+      chatState.language ?? "en"
+    );
+    const userLabel = isHindi
+      ? "प्राथमिकताएं लागू कर विकल्प दिखाएं"
+      : "Show Matching Alternatives";
+    applyTurnResult(userLabel, result, formatCurrentTime());
+  }
+
+  function handleSelectReminderMinutes(minutes: 15 | 30) {
+    handleSendMessage(
+      `reminder ${minutes}`,
+      isHindi ? `${minutes} मिनट पहले` : `${minutes} minutes before`
+    );
   }
 
   function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -130,16 +191,16 @@ export function ChatInterface() {
     chatState.step === "awaiting_language"
       ? "Type 1 for English or 2 for हिंदी..."
       : isHindi
-        ? "10-अंकों का PNR दर्ज करें (जैसे 0000000001)..."
-        : "Enter 10-digit PNR (e.g. 0000000001)...";
+        ? "10-अंकों का PNR (जैसे 0000000001) या संदेश लिखें..."
+        : "Enter 10-digit PNR (e.g. 0000000001) or message...";
 
   return (
-    <div className="min-h-dvh bg-[#EDE5D4] md:flex md:items-center md:justify-center md:p-6">
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#FAF6EE] md:h-[min(860px,calc(100dvh-3rem))] md:max-w-3xl md:rounded-2xl md:border md:border-[#123524]/20 md:shadow-xl">
+    <div className="min-h-dvh overflow-x-hidden bg-[#EDE5D4] md:flex md:items-center md:justify-center md:p-6">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#FAF6EE] md:h-[min(880px,calc(100dvh-3rem))] md:max-w-3xl md:rounded-2xl md:border md:border-[#123524]/20 md:shadow-xl">
         {/* Chat Header */}
-        <header className="shrink-0 bg-[#123524] px-4 py-3 text-white shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        <header className="shrink-0 bg-[#123524] px-3 py-3 text-white shadow-sm sm:px-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
               <Link
                 href="/"
                 aria-label="Back to RailSaathi home page"
@@ -149,14 +210,14 @@ export function ChatInterface() {
                 <span>{isHindi ? "होम" : "Home"}</span>
               </Link>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <div
                   aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B2418] ring-1 ring-[#F59E0B]/50"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0B2418] ring-1 ring-[#F59E0B]/50 sm:h-9 sm:w-9"
                 >
                   <svg
                     viewBox="0 0 40 40"
-                    className="h-6 w-6"
+                    className="h-5 w-5 sm:h-6 sm:w-6"
                     fill="none"
                     xmlns="http://www.w3.org/2000/svg"
                   >
@@ -188,33 +249,44 @@ export function ChatInterface() {
                   </svg>
                 </div>
                 <div>
-                  <h1 className="text-base font-bold leading-tight text-white">
+                  <h1 className="text-sm font-bold leading-tight text-white sm:text-base">
                     RailSaathi
                   </h1>
                   <p className="text-[11px] text-[#D9E5DD]">
                     {isHindi
-                      ? "रेल टिकट साथी • वेब प्रोटोटाइप"
-                      : "Railway Ticket Companion • Web Prototype"}
+                      ? "रेल टिकट साथी • Phase 1.1 प्रोटोटाइप"
+                      : "Ticket Companion • Phase 1.1 Prototype"}
                   </p>
                 </div>
               </div>
             </div>
+
+            {chatState.step !== "awaiting_language" ? (
+              <button
+                type="button"
+                onClick={() => setShowDemoPnrDrawer((v) => !v)}
+                aria-expanded={showDemoPnrDrawer}
+                className="cursor-pointer rounded-lg border border-[#F59E0B]/50 bg-[#0B2418] px-2.5 py-1.5 text-[11px] font-bold text-[#FCD34D] transition hover:bg-[#1C4D35]"
+              >
+                {isHindi ? "12 डेमो PNR" : "Demo PNRs (12)"}
+              </button>
+            ) : null}
           </div>
 
-          {/* Working Utility Actions */}
+          {/* Working Utility Navigation Toolbar */}
           <div
             role="toolbar"
             aria-label="Conversation actions"
-            className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/15 pt-2.5"
+            className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/15 pt-2.5"
           >
             <button
               type="button"
               onClick={() =>
                 handleActionClick("help", isHindi ? "सहायता" : "Help")
               }
-              className="cursor-pointer rounded-lg bg-white/12 px-3 py-1 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
+              className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
             >
-              {isHindi ? "सहायता (Help)" : "Help"}
+              {isHindi ? "सहायता" : "Help"}
             </button>
             <button
               type="button"
@@ -224,21 +296,49 @@ export function ChatInterface() {
                   isHindi ? "भाषा बदलें" : "Change Language"
                 )
               }
-              className="cursor-pointer rounded-lg bg-white/12 px-3 py-1 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
+              className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
             >
-              {isHindi ? "भाषा बदलें" : "Change Language"}
+              {isHindi ? "भाषा बदलें" : "Language"}
             </button>
+            {chatState.step !== "awaiting_language" ? (
+              <button
+                type="button"
+                onClick={() =>
+                  handleActionClick(
+                    "main_menu",
+                    isHindi ? "मुख्य मेनू / नया PNR" : "Main Menu / Enter PNR"
+                  )
+                }
+                className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
+              >
+                {isHindi ? "मुख्य मेनू" : "Main Menu"}
+              </button>
+            ) : null}
+            {chatState.activePnr ? (
+              <button
+                type="button"
+                onClick={() =>
+                  handleActionClick(
+                    "view_ticket",
+                    isHindi ? "मेरा टिकट देखें" : "View Current Ticket"
+                  )
+                }
+                className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
+              >
+                {isHindi ? "टिकट देखें" : "View Ticket"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() =>
                 handleActionClick(
                   "restart",
-                  isHindi ? "फिर से शुरू करें" : "Restart Conversation"
+                  isHindi ? "फिर से शुरू करें" : "Restart"
                 )
               }
-              className="cursor-pointer rounded-lg bg-[#D97706] px-3 py-1 text-xs font-semibold text-white transition hover:bg-[#B45309]"
+              className="cursor-pointer rounded-lg bg-[#D97706] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B45309]"
             >
-              {isHindi ? "फिर से शुरू करें" : "Restart Conversation"}
+              {isHindi ? "नया चैट" : "Restart"}
             </button>
           </div>
         </header>
@@ -246,7 +346,7 @@ export function ChatInterface() {
         {/* Persistent Demo Mode Banner */}
         <div
           role="status"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#D97706]/30 bg-[#FEF3C7] px-4 py-2 text-xs font-semibold text-[#78350F]"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#D97706]/30 bg-[#FEF3C7] px-3 py-1.5 text-xs font-semibold text-[#78350F] sm:px-4"
         >
           <span className="inline-flex items-center gap-2">
             <span
@@ -257,15 +357,47 @@ export function ChatInterface() {
           </span>
           <span className="text-[11px] font-medium text-[#92400E]">
             {isHindi
-              ? "डेमो PNR: 0000000001 (आधिकारिक WhatsApp/IRCTC नहीं)"
-              : "Demo PNR: 0000000001 • Not official WhatsApp or IRCTC"}
+              ? "डेमो PNR: 0000000001–0000000012 • आधिकारिक IRCTC नहीं"
+              : "Demo PNRs: 0000000001–0000000012 • Not official IRCTC"}
           </span>
         </div>
+
+        {/* Collapsible 12 Demo PNR Picker */}
+        {showDemoPnrDrawer && chatState.step !== "awaiting_language" ? (
+          <div className="shrink-0 border-b border-[#123524]/15 bg-white px-3 py-2.5 sm:px-4">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-bold text-[#123524]">
+                {isHindi
+                  ? "परीक्षण के लिए कोई भी डेमो PNR चुनें:"
+                  : "Tap any demo PNR scenario to inspect:"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowDemoPnrDrawer(false)}
+                className="cursor-pointer text-xs font-semibold text-[#4B5D52] hover:text-[#123524]"
+              >
+                {isHindi ? "बंद करें ✕" : "Close ✕"}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_PNR_CATALOG.map((item) => (
+                <button
+                  key={item.pnr}
+                  type="button"
+                  onClick={() => handleSendMessage(item.pnr, item.pnr)}
+                  className="cursor-pointer rounded-lg border border-[#123524]/20 bg-[#FAF6EE] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#123524] transition hover:border-[#123524] hover:bg-[#FEF3C7]"
+                >
+                  {item.pnr}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {/* Scrollable Conversation Area */}
         <main
           aria-label="Conversation history"
-          className="flex-1 space-y-4 overflow-y-auto bg-[#F2EAD9]/70 px-3 py-4 sm:px-5"
+          className="flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden bg-[#F2EAD9]/70 px-3 py-4 sm:px-5"
         >
           {messages.map((message) => {
             const isUser = message.sender === "user";
@@ -275,7 +407,7 @@ export function ChatInterface() {
                 className={`flex ${isUser ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[88%] rounded-2xl px-4 py-3 shadow-xs sm:max-w-[78%] ${
+                  className={`min-w-0 max-w-[94%] rounded-2xl px-3.5 py-3 shadow-xs sm:max-w-[85%] sm:px-4 ${
                     isUser
                       ? "rounded-tr-sm bg-[#123524] text-white"
                       : "rounded-tl-sm border border-[#123524]/12 bg-white text-[#17231C]"
@@ -297,33 +429,77 @@ export function ChatInterface() {
                       {message.timestamp}
                     </time>
                   </div>
-                  <p className="whitespace-pre-line text-sm leading-relaxed">
-                    {message.text}
-                  </p>
+
+                  {message.card && !isUser ? (
+                    <ChatCardRenderer
+                      card={message.card}
+                      language={activeLang ?? "en"}
+                      onSubmitPreferences={handleSubmitPreferences}
+                      onSelectReminderMinutes={handleSelectReminderMinutes}
+                    />
+                  ) : isUser ? (
+                    <p className="break-words whitespace-pre-line text-sm leading-relaxed">
+                      {message.text}
+                    </p>
+                  ) : (
+                    <FormattedText text={message.text} />
+                  )}
                 </div>
               </div>
             );
           })}
+
+          {isLoading ? (
+            <div className="flex justify-start">
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl rounded-tl-sm border border-[#123524]/15 bg-white px-4 py-2.5 text-xs font-semibold text-[#123524] shadow-xs"
+              >
+                {isHindi
+                  ? "PNR विवरण जांचा जा रहा है..."
+                  : "Checking PNR details..."}
+              </div>
+            </div>
+          ) : null}
+
           <div ref={messagesEndRef} />
         </main>
 
         {/* Quick-Reply Buttons + Input Composer */}
-        <footer className="shrink-0 border-t border-[#123524]/12 bg-white px-3 py-3 sm:px-4">
+        <footer className="shrink-0 border-t border-[#123524]/12 bg-white px-3 py-2.5 sm:px-4 sm:py-3">
           {quickReplies.length > 0 ? (
             <div
               aria-label="Quick replies"
-              className="mb-2.5 flex flex-wrap gap-2"
+              className="mb-2.5 flex flex-wrap gap-1.5 sm:gap-2"
             >
-              {quickReplies.map((option) => (
-                <button
-                  key={`${option.label}-${option.value}`}
-                  type="button"
-                  onClick={() => handleSendMessage(option.value, option.label)}
-                  className="cursor-pointer rounded-full border border-[#123524]/25 bg-[#FAF6EE] px-3.5 py-1.5 text-xs font-bold text-[#123524] transition hover:border-[#123524] hover:bg-[#FEF3C7]"
-                >
-                  {option.label}
-                </button>
-              ))}
+              {quickReplies.map((option) =>
+                option.externalUrl ? (
+                  <a
+                    key={`${option.label}-${option.value}`}
+                    href={option.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] items-center rounded-full border border-[#123524] bg-white px-3 py-1.5 text-xs font-bold text-[#123524] transition hover:bg-[#FAF6EE]"
+                  >
+                    {option.label} ↗
+                  </a>
+                ) : (
+                  <button
+                    key={`${option.label}-${option.value}`}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => handleSendMessage(option.value, option.label)}
+                    className={`min-h-[34px] cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                      option.prominent
+                        ? "border-[#B45309] bg-[#D97706] text-white shadow-xs hover:bg-[#B45309]"
+                        : "border-[#123524]/25 bg-[#FAF6EE] text-[#123524] hover:border-[#123524] hover:bg-[#FEF3C7]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                )
+              )}
             </div>
           ) : null}
 
@@ -339,11 +515,11 @@ export function ChatInterface() {
               onChange={(event) => setInputValue(event.target.value)}
               placeholder={inputPlaceholder}
               autoComplete="off"
-              className="min-w-0 flex-1 rounded-xl border border-[#123524]/25 bg-[#FAF6EE] px-4 py-2.5 text-sm text-[#17231C] placeholder:text-[#4B5D52] focus:border-[#123524] focus:outline-none focus:ring-2 focus:ring-[#123524]/20"
+              className="min-w-0 flex-1 rounded-xl border border-[#123524]/25 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#17231C] placeholder:text-[#4B5D52] focus:border-[#123524] focus:outline-none focus:ring-2 focus:ring-[#123524]/20"
             />
             <button
               type="submit"
-              disabled={!inputValue.trim()}
+              disabled={!inputValue.trim() || isLoading}
               aria-label="Send message"
               className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#123524] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1C4D35] disabled:cursor-not-allowed disabled:opacity-45"
             >
