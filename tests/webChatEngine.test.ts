@@ -20,16 +20,30 @@ describe("RailSaathi Phase 1.1 web chat engine", () => {
     expect(state.activePnr).toBeNull();
     expect(BILINGUAL_WELCOME_MESSAGE).toContain("RailSaathi");
     expect(BILINGUAL_WELCOME_MESSAGE).toContain("नमस्ते");
+    expect(BILINGUAL_WELCOME_MESSAGE).not.toContain(
+      "Demo Mode — Simulated Railway Data"
+    );
     expect(LANGUAGE_PROMPT_QUICK_REPLIES.map((q) => q.value)).toEqual(["1", "2"]);
   });
 
-  it("selects English or Hindi properly via numbers or language names", () => {
+  it("selects English or Hindi and opens the bilingual Main Menu, then shows clean PNR hints on Check My Ticket Status", () => {
     const initial = createInitialChatState();
     const en1 = processChatInput(initial, "1");
     expect(en1.nextState.language).toBe("en");
-    expect(en1.nextState.step).toBe("awaiting_pnr");
-    expect(en1.replyText).toContain("10-digit PNR");
-    expect(en1.quickReplies.map((q) => q.label)).toEqual([
+    expect(en1.nextState.step).toBe("main_menu");
+    expect(en1.replyText).toContain("How can I help you?");
+    expect(en1.quickReplies.map((q) => q.value)).toEqual([
+      "check ticket status",
+      "find alternatives",
+      "tracked tickets",
+      "understand railway status",
+      "help",
+    ]);
+
+    const askPnr = processChatInput(en1.nextState, "check ticket status");
+    expect(askPnr.nextState.step).toBe("awaiting_pnr");
+    expect(askPnr.replyText).toContain("10-digit PNR");
+    expect(askPnr.quickReplies.map((q) => q.label)).toEqual([
       "0000000001",
       "0000000002",
       "0000000003",
@@ -40,8 +54,12 @@ describe("RailSaathi Phase 1.1 web chat engine", () => {
 
     const hi1 = processChatInput(initial, "2");
     expect(hi1.nextState.language).toBe("hi");
-    expect(hi1.nextState.step).toBe("awaiting_pnr");
-    expect(hi1.replyText).toContain("10-अंकों का PNR");
+    expect(hi1.nextState.step).toBe("main_menu");
+    expect(hi1.replyText).toContain("कैसे मदद कर सकता हूँ");
+
+    const hiAskPnr = processChatInput(hi1.nextState, "check ticket status");
+    expect(hiAskPnr.nextState.step).toBe("awaiting_pnr");
+    expect(hiAskPnr.replyText).toContain("10-अंकों का PNR");
 
     const hi2 = processChatInput(initial, "हिंदी");
     expect(hi2.nextState.language).toBe("hi");
@@ -77,12 +95,13 @@ describe("RailSaathi Phase 1.1 web chat engine", () => {
 
   it("handles unknown 10-digit PNRs without echoing or storing them and handles invalid formats", () => {
     const afterLang = processChatInput(createInitialChatState(), "1").nextState;
-    const unknown = processChatInput(afterLang, "9876543210");
+    const afterCheck = processChatInput(afterLang, "check ticket status").nextState;
+    const unknown = processChatInput(afterCheck, "9876543210");
     expect(unknown.nextState.step).toBe("awaiting_pnr");
     expect(unknown.nextState.activePnr).toBeNull();
     expect(unknown.replyText).not.toContain("9876543210");
 
-    const invalid = processChatInput(afterLang, "ABC123");
+    const invalid = processChatInput(afterCheck, "ABC123");
     expect(invalid.nextState.step).toBe("awaiting_pnr");
     expect(invalid.replyText).toContain("10-digit PNR");
   });
@@ -264,7 +283,7 @@ describe("RailSaathi Phase 1.1 web chat engine", () => {
     expect(chartTurn.replyText).toContain("No real passenger names");
   });
 
-  it("supports Help, Change Language, Main Menu, View Ticket, and Restart navigation actions", () => {
+  it("supports Help, Change Language, Main Menu, View Ticket, Back, and Restart navigation actions", () => {
     const afterLang = processChatInput(createInitialChatState(), "1").nextState;
     const afterPnr = processChatInput(afterLang, "0000000001").nextState;
 
@@ -273,12 +292,32 @@ describe("RailSaathi Phase 1.1 web chat engine", () => {
     expect(helpRes.replyText).toContain("RailSaathi Help");
 
     const mainMenuRes = runChatAction(afterPnr, "main_menu");
-    expect(mainMenuRes.nextState.step).toBe("awaiting_pnr");
-    expect(mainMenuRes.nextState.activePnr).toBeNull();
+    expect(mainMenuRes.nextState.step).toBe("main_menu");
+    expect(mainMenuRes.replyText).toContain("How can I help you?");
 
-    const backRes = runChatAction(afterPnr, "view_ticket");
-    expect(backRes.nextState.step).toBe("ticket_shown");
-    expect(backRes.card?.kind).toBe("ticket_summary");
+    const statusGuideRes = processChatInput(
+      mainMenuRes.nextState,
+      "understand railway status"
+    );
+    expect(statusGuideRes.card?.kind).toBe("status_explanation");
+
+    const trackedRes = processChatInput(
+      mainMenuRes.nextState,
+      "tracked tickets"
+    );
+    expect(trackedRes.card?.kind).toBe("status_explanation");
+
+    const backToTicket = runChatAction(afterPnr, "back");
+    expect(backToTicket.nextState.step).toBe("main_menu");
+
+    const viewRes = runChatAction(afterPnr, "view_ticket");
+    expect(viewRes.nextState.step).toBe("ticket_shown");
+    expect(viewRes.card?.kind).toBe("ticket_summary");
+
+    const counterWl = processChatInput(afterLang, "0000000017");
+    expect(counterWl.card?.kind).toBe("ticket_summary");
+    expect(counterWl.replyText).toContain("Counter Ticket");
+    expect(counterWl.replyText).toContain("Simulated railway data");
 
     const changeLangRes = runChatAction(afterPnr, "change_language");
     expect(changeLangRes.nextState.step).toBe("awaiting_language");

@@ -83,6 +83,23 @@ export interface MockBookingRecord {
   isFullyWaitlistedAfterChart?: boolean;
   scenarioTag: string;
   scenarioTagHi: string;
+  lastUpdatedAt?: string;
+}
+
+export function formatIstTimestamp(isoDate?: string): string {
+  const date = isoDate ? new Date(isoDate) : new Date();
+  if (Number.isNaN(date.getTime())) return "Simulated IST";
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(date) + " IST"
+  );
 }
 
 export type PnrLookupResult =
@@ -234,6 +251,12 @@ export const DEMO_PNR_CATALOG: DemoPnrSummary[] = [
     label: "Charted WL Counter Ticket",
     labelHi: "चार्ट के बाद WL काउंटर टिकट",
     tone: "red",
+  },
+  {
+    pnr: "0000000017",
+    label: "Waitlisted Counter Ticket",
+    labelHi: "वेटलिस्ट काउंटर टिकट",
+    tone: "amber",
   },
 ];
 
@@ -846,7 +869,48 @@ const MOCK_BOOKINGS: Record<string, MockBookingRecord> = {
     scenarioTag: "Charted WL Counter Ticket",
     scenarioTagHi: "चार्ट के बाद WL काउंटर टिकट",
   },
+  "0000000017": {
+    pnr: "0000000017",
+    trainNumber: "12702",
+    trainName: "Hussain Sagar Express",
+    trainNameHi: "हुसैन सागर एक्सप्रेस",
+    sourceCode: "HYB",
+    sourceName: "Hyderabad",
+    sourceNameHi: "हैदराबाद",
+    destinationCode: "CSTM",
+    destinationName: "Mumbai CSMT",
+    destinationNameHi: "मुंबई सीएसएमटी",
+    journeyDate: "2026-12-26",
+    departureTime: "14:50",
+    arrivalTime: "04:55",
+    duration: "14h 05m",
+    travelClass: "SL",
+    bookingQuota: "GN (General)",
+    ticketType: "Counter Ticket",
+    bookingStatus: "GNWL 19",
+    currentStatus: "WL 9",
+    statusCode: "WL",
+    colorTone: "amber",
+    passengerCount: 1,
+    passengers: [
+      {
+        passengerLabel: "Passenger 1",
+        passengerLabelHi: "यात्री 1",
+        bookingStatus: "GNWL 19",
+        currentStatus: "WL 9",
+        statusCode: "WL",
+        colorTone: "amber",
+      },
+    ],
+    chartStatus: "not_prepared",
+    scenarioTag: "Waitlisted Counter Ticket",
+    scenarioTagHi: "वेटलिस्ट काउंटर टिकट",
+  },
 };
+
+export function getAllMockBookings(): MockBookingRecord[] {
+  return Object.values(MOCK_BOOKINGS);
+}
 
 const RETRIEVAL_ERROR_PNRS: Record<
   string,

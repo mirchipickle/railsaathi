@@ -6,9 +6,9 @@ import {
 } from "@/lib/mockRailwayData";
 
 describe("Simulated railway dataset & repository separation", () => {
-  it("contains all 16 demo PNRs from 0000000001 to 0000000016", () => {
+  it("contains all 17 demo PNRs from 0000000001 to 0000000017", () => {
     const catalog = mockRailwayRepository.getAllDemoPnrs();
-    expect(catalog).toHaveLength(16);
+    expect(catalog).toHaveLength(17);
     expect(catalog.map((d) => d.pnr)).toEqual([
       "0000000001",
       "0000000002",
@@ -26,8 +26,9 @@ describe("Simulated railway dataset & repository separation", () => {
       "0000000014",
       "0000000015",
       "0000000016",
+      "0000000017",
     ]);
-    expect(DEMO_PNR_CATALOG).toHaveLength(16);
+    expect(DEMO_PNR_CATALOG).toHaveLength(17);
   });
 
   it("returns expected status codes and color tones for each demo PNR", () => {
@@ -52,6 +53,7 @@ describe("Simulated railway dataset & repository separation", () => {
       { pnr: "0000000014", statusCode: "RSWL", colorTone: "amber", chartStatus: "not_prepared" },
       { pnr: "0000000015", statusCode: "RLGN", colorTone: "amber", chartStatus: "not_prepared" },
       { pnr: "0000000016", statusCode: "WL", colorTone: "red", chartStatus: "prepared" },
+      { pnr: "0000000017", statusCode: "WL", colorTone: "amber", chartStatus: "not_prepared" },
     ];
 
     for (const exp of expectations) {

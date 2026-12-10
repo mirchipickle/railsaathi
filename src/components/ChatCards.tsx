@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type {
-  AlternativeCategory,
-  AlternativeJourneyOption,
-  AvailabilityStatusType,
-  TicketColorTone,
+import {
+  formatIstTimestamp,
+  type AlternativeCategory,
+  type AlternativeJourneyOption,
+  type AvailabilityStatusType,
+  type TicketColorTone,
 } from "@/lib/mockRailwayData";
 import {
   OFFICIAL_IRCTC_CHARTS_URL,
@@ -685,6 +686,14 @@ export function ChatCardRenderer({
           <div>
             <span className="text-[#4B5D52]">{isHindi ? "चार्ट स्थिति:" : "Chart Status:"}</span>{" "}
             <strong>{chartText}</strong>
+          </div>
+          <div>
+            <span className="text-[#4B5D52]">{isHindi ? "अंतिम अपडेट:" : "Last Updated:"}</span>{" "}
+            <strong>{formatIstTimestamp(booking.lastUpdatedAt)}</strong>
+          </div>
+          <div>
+            <span className="text-[#4B5D52]">{isHindi ? "डेटा स्रोत:" : "Data Source:"}</span>{" "}
+            <strong>{isHindi ? "Simulated railway data" : "Simulated railway data"}</strong>
           </div>
           {booking.coachSummary ? (
             <div className="sm:col-span-2">

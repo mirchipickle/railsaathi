@@ -72,13 +72,70 @@ export function ChatInterface() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, quickReplies, isLoading]);
 
+  // Restore server-persisted session state on mount (when Supabase session exists).
   useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      try {
+        const res = await fetch("/api/session", { method: "GET" });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          persisted?: boolean;
+          state?: ChatState;
+        };
+        if (data.persisted && data.state && data.state.language) {
+          const restoredState = data.state;
+          setChatState(restoredState);
+          if (restoredState.activePnr) {
+            const turn = runChatAction(restoredState, "view_ticket");
+            setMessages([
+              {
+                id: `msg-restored-${nextIdRef.current++}`,
+                sender: "bot",
+                text: turn.replyText,
+                card: turn.card,
+                timestamp: "Restored",
+              },
+            ]);
+            setQuickReplies(turn.quickReplies);
+          } else {
+            const turn = runChatAction(restoredState, "main_menu");
+            setMessages([
+              {
+                id: `msg-restored-${nextIdRef.current++}`,
+                sender: "bot",
+                text: turn.replyText,
+                card: turn.card,
+                timestamp: "Restored",
+              },
+            ]);
+            setQuickReplies(turn.quickReplies);
+          }
+        }
+      } catch {
+        // Non-fatal fallback to fresh local state
+      }
+    }
+    void restoreSession();
     return () => {
+      active = false;
       if (pendingTimerRef.current) {
         clearTimeout(pendingTimerRef.current);
       }
     };
   }, []);
+
+  const persistSessionState = (nextState: ChatState, isReset?: boolean) => {
+    if (isReset) {
+      void fetch("/api/session", { method: "DELETE" }).catch(() => {});
+      return;
+    }
+    void fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: nextState }),
+    }).catch(() => {});
+  };
 
   const activeLang = chatState.language;
   const isHindi = activeLang === "hi";
@@ -93,6 +150,7 @@ export function ChatInterface() {
 
     if (result.resetHistory) {
       setChatState(result.nextState);
+      persistSessionState(result.nextState, true);
       setMessages([
         {
           id: botId,
@@ -107,6 +165,7 @@ export function ChatInterface() {
     }
 
     setChatState(result.nextState);
+    persistSessionState(result.nextState, false);
     setMessages((prev) => [
       ...prev,
       {
@@ -319,7 +378,7 @@ export function ChatInterface() {
                 aria-expanded={showDemoPnrDrawer}
                 className="cursor-pointer rounded-lg border border-[#F59E0B]/50 bg-[#0B2418] px-2.5 py-1.5 text-[11px] font-bold text-[#FCD34D] transition hover:bg-[#1C4D35]"
               >
-                {isHindi ? "16 डेमो PNR" : "Demo PNRs (16)"}
+                {isHindi ? "17 डेमो PNR" : "Demo PNRs (17)"}
               </button>
             ) : null}
           </div>
@@ -408,8 +467,8 @@ export function ChatInterface() {
           </span>
           <span className="text-[11px] font-medium text-[#92400E]">
             {isHindi
-              ? "डेमो PNR: 0000000001–0000000016 • आधिकारिक IRCTC नहीं"
-              : "Demo PNRs: 0000000001–0000000016 • Not official IRCTC"}
+              ? "डेमो PNR: 0000000001–0000000017 • आधिकारिक IRCTC नहीं"
+              : "Demo PNRs: 0000000001–0000000017 • Not official IRCTC"}
           </span>
         </div>
 
