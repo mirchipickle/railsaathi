@@ -1,25 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ChatCardRenderer, FormattedText } from "@/components/ChatCards";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  DEMO_PNR_CATALOG,
-  mockRailwayRepository,
-  type AlternativeJourneyOption,
-} from "@/lib/mockRailwayData";
+  compareAlternatives,
+  type MatchStatus,
+  type TravelConstraints,
+} from "@/lib/decisionEngine";
+import {
+  AUTHORIZED_PLATFORMS,
+  getDemoAlternatives,
+  type AlternativeTrain,
+  type DataMode,
+  type TicketInfo,
+  type TrainClass,
+} from "@/lib/railwayData";
+import {
+  clearSessionState,
+  createInitialMetrics,
+  loadSessionState,
+  saveSessionState,
+  type UsabilityMetrics,
+} from "@/lib/usabilityMetrics";
 import {
   BILINGUAL_WELCOME_MESSAGE,
-  buildAlternativesResultsTurn,
   createInitialChatState,
   LANGUAGE_PROMPT_QUICK_REPLIES,
   processChatInput,
   runChatAction,
-  type AlternativePreferences,
   type ChatActionType,
-  type ChatResponseCard,
   type ChatState,
   type ChatTurnResult,
+  type JourneyStep,
   type QuickReplyOption,
 } from "@/lib/webChatEngine";
 
@@ -27,7 +39,6 @@ interface ChatMessage {
   id: string;
   sender: "bot" | "user";
   text: string;
-  card?: ChatResponseCard;
   timestamp: string;
 }
 
@@ -49,10 +60,29 @@ function createWelcomeMessages(id: string, timestamp: string): ChatMessage[] {
   ];
 }
 
+const JOURNEY_STEPS: { id: JourneyStep; en: string; hi: string }[] = [
+  { id: "status", en: "1. Status", hi: "1. स्थिति" },
+  { id: "constraints", en: "2. Constraints", hi: "2. शर्तें" },
+  { id: "alternatives", en: "3. Alternatives", hi: "3. विकल्प" },
+  { id: "compare", en: "4. Compare", hi: "4. तुलना" },
+  { id: "verify", en: "5. Verify", hi: "5. सत्यापन" },
+];
+
 export function ChatInterface() {
-  const [chatState, setChatState] = useState<ChatState>(() =>
-    createInitialChatState()
-  );
+  const [chatState, setChatState] = useState<ChatState>(() => {
+    const initial = createInitialChatState();
+    const saved = loadSessionState();
+    if (saved && saved.language) {
+      return {
+        ...initial,
+        language: saved.language,
+        mode: saved.mode,
+        journeyStep: saved.journeyStep,
+        constraints: saved.constraints,
+      };
+    }
+    return initial;
+  });
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     createWelcomeMessages("welcome-1", "Just now")
   );
@@ -60,85 +90,55 @@ export function ChatInterface() {
     LANGUAGE_PROMPT_QUICK_REPLIES
   );
   const [inputValue, setInputValue] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [showDemoPnrDrawer, setShowDemoPnrDrawer] = useState(false);
+  const [metrics, setMetrics] = useState<UsabilityMetrics>(() => {
+    const saved = loadSessionState();
+    return saved?.metrics ?? createInitialMetrics();
+  });
+  const [showDecisionPanel, setShowDecisionPanel] = useState(false);
+
+  // Real Journey Mode form states
+  const [realTrainNum, setRealTrainNum] = useState("");
+  const [realTrainName, setRealTrainName] = useState("");
+  const [realStatus, setRealStatus] = useState("");
+  const [realSource, setRealSource] = useState("IRCTC");
+
+  // Real Alternative form states
+  const [altNum, setAltNum] = useState("");
+  const [altName, setAltName] = useState("");
+  const [altDep, setAltDep] = useState("");
+  const [altArr, setAltArr] = useState("");
+  const [altClass, setAltClass] = useState<Exclude<TrainClass, "any">>("3A");
+  const [altSeats, setAltSeats] = useState("");
+  const [altFare, setAltFare] = useState("");
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef<number>(2);
-  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Automatically scroll to the latest message whenever conversation updates.
+  // Persist privacy-safe session state (never stores raw PNR)
+  useEffect(() => {
+    if (chatState.language) {
+      saveSessionState({
+        language: chatState.language,
+        mode: chatState.mode,
+        journeyStep: chatState.journeyStep,
+        constraints: chatState.constraints,
+        metrics,
+      });
+    }
+  }, [chatState.language, chatState.mode, chatState.journeyStep, chatState.constraints, metrics]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, quickReplies, isLoading]);
-
-  // Restore server-persisted session state on mount (when Supabase session exists).
-  useEffect(() => {
-    let active = true;
-    async function restoreSession() {
-      try {
-        const res = await fetch("/api/session", { method: "GET" });
-        if (!res.ok || !active) return;
-        const data = (await res.json()) as {
-          persisted?: boolean;
-          state?: ChatState;
-        };
-        if (data.persisted && data.state && data.state.language) {
-          const restoredState = data.state;
-          setChatState(restoredState);
-          if (restoredState.activePnr) {
-            const turn = runChatAction(restoredState, "view_ticket");
-            setMessages([
-              {
-                id: `msg-restored-${nextIdRef.current++}`,
-                sender: "bot",
-                text: turn.replyText,
-                card: turn.card,
-                timestamp: "Restored",
-              },
-            ]);
-            setQuickReplies(turn.quickReplies);
-          } else {
-            const turn = runChatAction(restoredState, "main_menu");
-            setMessages([
-              {
-                id: `msg-restored-${nextIdRef.current++}`,
-                sender: "bot",
-                text: turn.replyText,
-                card: turn.card,
-                timestamp: "Restored",
-              },
-            ]);
-            setQuickReplies(turn.quickReplies);
-          }
-        }
-      } catch {
-        // Non-fatal fallback to fresh local state
-      }
-    }
-    void restoreSession();
-    return () => {
-      active = false;
-      if (pendingTimerRef.current) {
-        clearTimeout(pendingTimerRef.current);
-      }
-    };
-  }, []);
-
-  const persistSessionState = (nextState: ChatState, isReset?: boolean) => {
-    if (isReset) {
-      void fetch("/api/session", { method: "DELETE" }).catch(() => {});
-      return;
-    }
-    void fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state: nextState }),
-    }).catch(() => {});
-  };
+  }, [messages]);
 
   const activeLang = chatState.language;
   const isHindi = activeLang === "hi";
+
+  const evaluatedAlternatives = useMemo(
+    () => compareAlternatives(chatState.alternatives, chatState.constraints),
+    [chatState.alternatives, chatState.constraints]
+  );
 
   const applyTurnResult = (
     userText: string,
@@ -149,167 +149,183 @@ export function ChatInterface() {
     const botId = `msg-${nextIdRef.current++}`;
 
     if (result.resetHistory) {
+      clearSessionState();
       setChatState(result.nextState);
-      persistSessionState(result.nextState, true);
       setMessages([
         {
           id: botId,
           sender: "bot",
           text: result.replyText,
-          card: result.card,
           timestamp,
         },
       ]);
-      setQuickReplies(result.quickReplies);
+      setQuickReplies(result.quickReplies.slice(0, 3));
+      setMetrics(createInitialMetrics());
+      setShowDecisionPanel(false);
       return;
+    }
+
+    // Track error if invalid PNR or unrecognized input
+    if (
+      result.nextState.step === chatState.step &&
+      result.replyText.toLowerCase().includes("valid 10-digit")
+    ) {
+      setMetrics((m) => ({ ...m, errorCount: m.errorCount + 1 }));
     }
 
     setChatState(result.nextState);
-    persistSessionState(result.nextState, false);
     setMessages((prev) => [
       ...prev,
-      {
-        id: userId,
-        sender: "user",
-        text: userText,
-        timestamp,
-      },
-      {
-        id: botId,
-        sender: "bot",
-        text: result.replyText,
-        card: result.card,
-        timestamp,
-      },
+      { id: userId, sender: "user", text: userText, timestamp },
+      { id: botId, sender: "bot", text: result.replyText, timestamp },
     ]);
-    setQuickReplies(result.quickReplies);
-  };
+    setQuickReplies(result.quickReplies.slice(0, 3));
 
-  async function fetchAndShowAlternatives(
-    prefs: AlternativePreferences,
-    userLabel: string
-  ) {
-    if (!chatState.activePnr || isLoading) return;
-    const lookup = mockRailwayRepository.lookupPnr(chatState.activePnr);
-    if (lookup.kind !== "found") return;
-
-    setIsLoading(true);
-    let serverAlternatives: AlternativeJourneyOption[] | undefined;
-    try {
-      const response = await fetch("/api/alternatives", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pnr: chatState.activePnr,
-          preferences: prefs,
-        }),
-      });
-      if (response.ok) {
-        const data = (await response.json()) as {
-          alternatives?: AlternativeJourneyOption[];
-        };
-        if (Array.isArray(data.alternatives) && data.alternatives.length > 0) {
-          serverAlternatives = data.alternatives;
-        }
-      }
-    } catch {
-      // Fall back cleanly to local deterministic dataset when offline.
-    } finally {
-      setIsLoading(false);
+    if (
+      result.nextState.journeyStep === "constraints" ||
+      result.nextState.journeyStep === "compare" ||
+      result.nextState.mode === "real_verified"
+    ) {
+      setShowDecisionPanel(true);
     }
-
-    const result = buildAlternativesResultsTurn(
-      chatState,
-      lookup.booking,
-      prefs,
-      chatState.language ?? "en",
-      serverAlternatives
-    );
-    applyTurnResult(userLabel, result, formatCurrentTime());
-    inputRef.current?.focus();
-  }
+  };
 
   function handleSendMessage(rawText: string, displayLabel?: string) {
     const trimmed = rawText.trim();
-    if (!trimmed || isLoading) {
-      return;
-    }
-
-    setShowDemoPnrDrawer(false);
-    setInputValue("");
-
-    const normalized = trimmed.toLowerCase().replace(/[.!?]+$/, "");
-    if (
-      chatState.activePnr &&
-      (normalized === "show alternatives" ||
-        normalized === "show matching alternatives")
-    ) {
-      void fetchAndShowAlternatives(
-        chatState.alternativePrefs,
-        displayLabel ?? trimmed
-      );
-      return;
-    }
-
-    const isPnrLookup =
-      chatState.step !== "awaiting_language" && /^\d{10}$/.test(trimmed);
-
-    if (isPnrLookup) {
-      setIsLoading(true);
-      pendingTimerRef.current = setTimeout(() => {
-        const result = processChatInput(chatState, trimmed);
-        setIsLoading(false);
-        applyTurnResult(displayLabel ?? trimmed, result, formatCurrentTime());
-        inputRef.current?.focus();
-      }, 180);
-      return;
-    }
-
+    if (!trimmed) return;
     const result = processChatInput(chatState, trimmed);
     applyTurnResult(displayLabel ?? trimmed, result, formatCurrentTime());
+    setInputValue("");
     inputRef.current?.focus();
   }
 
   function handleActionClick(action: ChatActionType, userLabel: string) {
-    if (isLoading) return;
-    setShowDemoPnrDrawer(false);
     const result = runChatAction(chatState, action);
     applyTurnResult(userLabel, result, formatCurrentTime());
     inputRef.current?.focus();
   }
 
-  function handleSubmitPreferences(prefs: AlternativePreferences) {
-    const userLabel = isHindi
-      ? "प्राथमिकताएं लागू कर विकल्प दिखाएं"
-      : "Show Matching Alternatives";
-    void fetchAndShowAlternatives(prefs, userLabel);
+  function handleModeSwitch(newMode: DataMode) {
+    setChatState((prev) => ({
+      ...prev,
+      mode: newMode,
+      alternatives: newMode === "demo" ? getDemoAlternatives() : [],
+      ticket: newMode === "demo" ? prev.ticket : null,
+      journeyStep: "status",
+    }));
+    setShowDecisionPanel(newMode === "real_verified");
   }
 
-  function handleSelectReminderMinutes(minutes: 15 | 30) {
-    handleSendMessage(
-      `reminder ${minutes}`,
-      isHindi ? `${minutes} मिनट पहले` : `${minutes} minutes before`
-    );
+  function handleSaveRealTicket(e: React.FormEvent) {
+    e.preventDefault();
+    if (!realTrainNum.trim() || !realStatus.trim()) return;
+    const ticket: TicketInfo = {
+      pnrDisplay: isHindi ? "गोपनीय (सेव नहीं)" : "Private (Not Stored)",
+      trainNumber: realTrainNum.trim(),
+      trainName: realTrainName.trim() || "User-Verified Train",
+      origin: chatState.constraints.origin,
+      destination: chatState.constraints.destination,
+      travelDate: chatState.constraints.travelDate,
+      travelClass:
+        chatState.constraints.preferredClass === "any"
+          ? "3A"
+          : chatState.constraints.preferredClass,
+      currentStatus: realStatus.trim(),
+      passengers: chatState.constraints.passengers,
+      provenance: {
+        mode: "real_verified",
+        source: realSource,
+        verificationStatus: "verified",
+        lastUpdated: new Date().toISOString(),
+      },
+    };
+    setChatState((prev) => ({
+      ...prev,
+      ticket,
+      journeyStep: "constraints",
+    }));
   }
 
-  function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    handleSendMessage(inputValue);
+  function handleAddRealAlternative(e: React.FormEvent) {
+    e.preventDefault();
+    if (!altNum.trim() || !altName.trim()) return;
+    const seatsNum = altSeats.trim() ? Number(altSeats) : null;
+    const fareNum = altFare.trim() ? Number(altFare) : null;
+    const isVerified = seatsNum !== null && fareNum !== null && !Number.isNaN(seatsNum) && !Number.isNaN(fareNum);
+
+    const newAlt: AlternativeTrain = {
+      id: `real-${Date.now()}`,
+      trainNumber: altNum.trim(),
+      trainName: altName.trim(),
+      boardingStation: chatState.constraints.origin,
+      destinationStation: chatState.constraints.destination,
+      departureTime: altDep.trim() || "TBD",
+      arrivalTime: altArr.trim() || "TBD",
+      duration: "User-entered",
+      travelClass: altClass,
+      availabilityText: seatsNum !== null ? `AVL ${seatsNum}` : "Unverified",
+      availableSeats: seatsNum,
+      farePerPassenger: fareNum,
+      isConnecting: false,
+      requiresDateFlexibility: false,
+      provenance: {
+        mode: "real_verified",
+        source: realSource,
+        verificationStatus: isVerified ? "verified" : "unverified",
+        lastUpdated: new Date().toISOString(),
+      },
+    };
+
+    setChatState((prev) => ({
+      ...prev,
+      alternatives: [...prev.alternatives, newAlt],
+      journeyStep: "compare",
+    }));
+    setAltNum("");
+    setAltName("");
+    setAltSeats("");
+    setAltFare("");
   }
+
+  function updateConstraint<K extends keyof TravelConstraints>(
+    key: K,
+    value: TravelConstraints[K]
+  ) {
+    setChatState((prev) => ({
+      ...prev,
+      constraints: { ...prev.constraints, [key]: value },
+    }));
+  }
+
+  function markDecisionComplete(outcome: "selected_alternative" | "kept_original") {
+    setMetrics((m) => ({
+      ...m,
+      taskCompletedAt: Date.now(),
+      decisionOutcome: outcome,
+    }));
+    setChatState((prev) => ({ ...prev, journeyStep: "verify" }));
+  }
+
+  const badgeColor = (status: MatchStatus) => {
+    if (status === "viable") return "bg-emerald-100 text-emerald-900 border-emerald-300";
+    if (status === "tradeoff") return "bg-amber-100 text-amber-900 border-amber-300";
+    if (status === "unverified") return "bg-slate-100 text-slate-800 border-slate-300";
+    return "bg-rose-100 text-rose-900 border-rose-300";
+  };
 
   const inputPlaceholder =
     chatState.step === "awaiting_language"
       ? "Type 1 for English or 2 for हिंदी..."
       : isHindi
-        ? "10-अंकों का PNR (जैसे 0000000001) या संदेश लिखें..."
-        : "Enter 10-digit PNR (e.g. 0000000001) or message...";
+        ? "10-अंकों का PNR दर्ज करें (जैसे 0000000001)..."
+        : "Enter 10-digit PNR (e.g. 0000000001)...";
 
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-[#EDE5D4] md:flex md:items-center md:justify-center md:p-6">
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#FAF6EE] md:h-[min(880px,calc(100dvh-3rem))] md:max-w-3xl md:rounded-2xl md:border md:border-[#123524]/20 md:shadow-xl">
+    <div className="min-h-dvh bg-[#EDE5D4] md:flex md:items-center md:justify-center md:p-4">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#FAF6EE] md:h-[min(900px,calc(100dvh-2rem))] md:max-w-4xl md:rounded-2xl md:border md:border-[#123524]/20 md:shadow-xl">
         {/* Chat Header */}
-        <header className="shrink-0 bg-[#123524] px-3 py-3 text-white shadow-sm sm:px-4">
-          <div className="flex items-center justify-between gap-2">
+        <header className="shrink-0 bg-[#123524] px-4 py-3 text-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <Link
                 href="/"
@@ -319,325 +335,540 @@ export function ChatInterface() {
                 <span aria-hidden="true">←</span>
                 <span>{isHindi ? "होम" : "Home"}</span>
               </Link>
-
-              <div className="flex items-center gap-2">
-                <div
-                  aria-hidden="true"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0B2418] ring-1 ring-[#F59E0B]/50 sm:h-9 sm:w-9"
-                >
-                  <svg
-                    viewBox="0 0 40 40"
-                    className="h-5 w-5 sm:h-6 sm:w-6"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <rect
-                      x="9"
-                      y="6"
-                      width="22"
-                      height="21"
-                      rx="5"
-                      stroke="#FAF6EE"
-                      strokeWidth="2.4"
-                    />
-                    <rect
-                      x="13"
-                      y="10"
-                      width="14"
-                      height="7"
-                      rx="2"
-                      fill="#F59E0B"
-                    />
-                    <circle cx="14.5" cy="21.5" r="1.7" fill="#FAF6EE" />
-                    <circle cx="25.5" cy="21.5" r="1.7" fill="#FAF6EE" />
-                    <path
-                      d="M14 28L10 34M26 28L30 34M12 31.5H28"
-                      stroke="#F59E0B"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <h1 className="text-sm font-bold leading-tight text-white sm:text-base">
-                    RailSaathi
-                  </h1>
-                  <p className="text-[11px] text-[#D9E5DD]">
-                    {isHindi
-                      ? "रेल टिकट साथी • Phase 1.1 प्रोटोटाइप"
-                      : "Ticket Companion • Phase 1.1 Prototype"}
-                  </p>
-                </div>
+              <div>
+                <h1 className="text-sm font-bold leading-tight text-white">
+                  RailSaathi <span className="font-normal text-[#FAF6EE]/80">| रेलसाथी</span>
+                </h1>
+                <p className="text-[11px] text-[#FAF6EE]/80">
+                  {isHindi ? "रेलवे निर्णय सहायक" : "Railway Decision Assistant"}
+                </p>
               </div>
             </div>
 
-            {chatState.step !== "awaiting_language" ? (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setShowDemoPnrDrawer((v) => !v)}
-                aria-expanded={showDemoPnrDrawer}
-                className="cursor-pointer rounded-lg border border-[#F59E0B]/50 bg-[#0B2418] px-2.5 py-1.5 text-[11px] font-bold text-[#FCD34D] transition hover:bg-[#1C4D35]"
+                onClick={() => handleActionClick("help", isHindi ? "सहायता" : "Help")}
+                className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
-                {isHindi ? "17 डेमो PNR" : "Demo PNRs (17)"}
+                {isHindi ? "सहायता" : "Help"}
               </button>
-            ) : null}
-          </div>
-
-          {/* Working Utility Navigation Toolbar */}
-          <div
-            role="toolbar"
-            aria-label="Conversation actions"
-            className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/15 pt-2.5"
-          >
-            <button
-              type="button"
-              onClick={() =>
-                handleActionClick("help", isHindi ? "सहायता" : "Help")
-              }
-              className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
-            >
-              {isHindi ? "सहायता" : "Help"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                handleActionClick(
-                  "change_language",
-                  isHindi ? "भाषा बदलें" : "Change Language"
-                )
-              }
-              className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
-            >
-              {isHindi ? "भाषा बदलें" : "Language"}
-            </button>
-            {chatState.step !== "awaiting_language" ? (
               <button
                 type="button"
                 onClick={() =>
-                  handleActionClick(
-                    "main_menu",
-                    isHindi ? "मुख्य मेनू / नया PNR" : "Main Menu / Enter PNR"
-                  )
+                  handleActionClick("change_language", isHindi ? "भाषा बदलें" : "Change Language")
                 }
-                className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
+                className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
-                {isHindi ? "मुख्य मेनू" : "Main Menu"}
+                {isHindi ? "भाषा" : "Language"}
               </button>
-            ) : null}
-            {chatState.activePnr ? (
               <button
                 type="button"
                 onClick={() =>
-                  handleActionClick(
-                    "view_ticket",
-                    isHindi ? "मेरा टिकट देखें" : "View Current Ticket"
-                  )
+                  handleActionClick("restart", isHindi ? "फिर से शुरू करें" : "Restart")
                 }
-                className="cursor-pointer rounded-lg bg-white/12 px-2.5 py-1.5 text-xs font-semibold text-[#FAF6EE] transition hover:bg-white/22"
+                className="rounded-lg border border-[#D97706]/60 bg-[#D97706] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B45309]"
               >
-                {isHindi ? "टिकट देखें" : "View Ticket"}
+                {isHindi ? "रीस्टार्ट" : "Restart"}
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() =>
-                handleActionClick(
-                  "restart",
-                  isHindi ? "फिर से शुरू करें" : "Restart"
-                )
-              }
-              className="cursor-pointer rounded-lg bg-[#D97706] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B45309]"
-            >
-              {isHindi ? "नया चैट" : "Restart"}
-            </button>
+            </div>
           </div>
         </header>
 
-        {/* Persistent Demo Mode Banner */}
-        <div
-          role="status"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#D97706]/30 bg-[#FEF3C7] px-3 py-1.5 text-xs font-semibold text-[#78350F] sm:px-4"
-        >
-          <span className="inline-flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-[#D97706]"
-            />
-            <span>Demo Mode — Simulated Railway Data</span>
-          </span>
-          <span className="text-[11px] font-medium text-[#92400E]">
-            {isHindi
-              ? "डेमो PNR: 0000000001–0000000017 • आधिकारिक IRCTC नहीं"
-              : "Demo PNRs: 0000000001–0000000017 • Not official IRCTC"}
-          </span>
-        </div>
-
-        {/* Collapsible 12 Demo PNR Picker */}
-        {showDemoPnrDrawer && chatState.step !== "awaiting_language" ? (
-          <div className="shrink-0 border-b border-[#123524]/15 bg-white px-3 py-2.5 sm:px-4">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-bold text-[#123524]">
-                {isHindi
-                  ? "परीक्षण के लिए कोई भी डेमो PNR चुनें:"
-                  : "Tap any demo PNR scenario to inspect:"}
+        {/* Mode & 5-Step Progress Banner */}
+        <div className="shrink-0 border-b border-[#123524]/15 bg-[#FFFBEB] px-4 py-2 text-xs text-[#92400E]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-medium">
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  chatState.mode === "demo" ? "bg-[#D97706]" : "bg-emerald-600"
+                }`}
+              />
+              <span>
+                {chatState.mode === "demo"
+                  ? isHindi
+                    ? "Demo Mode — केवल सिम्युलेटेड डेटा"
+                    : "Demo Mode — Simulated Railway Data"
+                  : isHindi
+                    ? "Real Journey Mode — उपयोगकर्ता-सत्यापित डेटा"
+                    : "Real Journey Mode — User-Verified Data"}
               </span>
+            </div>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setShowDemoPnrDrawer(false)}
-                className="cursor-pointer text-xs font-semibold text-[#4B5D52] hover:text-[#123524]"
+                onClick={() =>
+                  handleModeSwitch(chatState.mode === "demo" ? "real_verified" : "demo")
+                }
+                className="rounded-md border border-[#123524]/30 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#123524] hover:bg-[#123524]/5"
               >
-                {isHindi ? "बंद करें ✕" : "Close ✕"}
+                {chatState.mode === "demo"
+                  ? isHindi
+                    ? "रियल मोड में बदलें"
+                    : "Switch to Real Mode"
+                  : isHindi
+                    ? "डेमो मोड में बदलें"
+                    : "Switch to Demo Mode"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDecisionPanel((v) => !v)}
+                className="rounded-md bg-[#123524] px-2 py-0.5 text-[11px] font-semibold text-white"
+              >
+                {showDecisionPanel
+                  ? isHindi
+                    ? "चैट देखें"
+                    : "Hide Decision Panel"
+                  : isHindi
+                    ? "तुलना और शर्तें"
+                    : "Constraints & Compare"}
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {DEMO_PNR_CATALOG.map((item) => (
+          </div>
+
+          {/* 5-Step Journey Indicator */}
+          <nav aria-label="Decision journey steps" className="mt-2 flex gap-1 overflow-x-auto pb-0.5">
+            {JOURNEY_STEPS.map((s) => {
+              const active = chatState.journeyStep === s.id;
+              return (
                 <button
-                  key={item.pnr}
+                  key={s.id}
                   type="button"
-                  onClick={() => handleSendMessage(item.pnr, item.pnr)}
-                  className="cursor-pointer rounded-lg border border-[#123524]/20 bg-[#FAF6EE] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#123524] transition hover:border-[#123524] hover:bg-[#FEF3C7]"
+                  onClick={() => {
+                    setChatState((prev) => ({ ...prev, journeyStep: s.id }));
+                    setShowDecisionPanel(true);
+                  }}
+                  className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                    active
+                      ? "bg-[#123524] text-white"
+                      : "bg-white/80 text-[#123524]/70 hover:bg-white"
+                  }`}
                 >
-                  {item.pnr}
+                  {isHindi ? s.hi : s.en}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Main Content Area: Chat + Optional Decision Panel */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {/* Structured Decision Support Panel */}
+          {showDecisionPanel && (
+            <section
+              aria-label="Decision support workspace"
+              className="rounded-xl border border-[#123524]/20 bg-white p-4 shadow-sm space-y-4"
+            >
+              {/* Real Mode Ticket Entry */}
+              {chatState.mode === "real_verified" && (
+                <form onSubmit={handleSaveRealTicket} className="space-y-2 border-b border-slate-200 pb-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
+                    {isHindi ? "वास्तविक टिकट विवरण (IRCTC से)" : "1. Enter Verified Ticket Status (from IRCTC)"}
+                  </h2>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <input
+                      type="text"
+                      placeholder={isHindi ? "ट्रेन नं. (जैसे 12952)" : "Train No (e.g. 12952)"}
+                      value={realTrainNum}
+                      onChange={(e) => setRealTrainNum(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder={isHindi ? "ट्रेन का नाम" : "Train Name"}
+                      value={realTrainName}
+                      onChange={(e) => setRealTrainName(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder={isHindi ? "स्थिति (जैसे WL 12)" : "Status (e.g. WL 12)"}
+                      value={realStatus}
+                      onChange={(e) => setRealStatus(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      required
+                    />
+                    <select
+                      value={realSource}
+                      onChange={(e) => setRealSource(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="IRCTC">IRCTC Official</option>
+                      <option value="RailOne">RailOne</option>
+                      <option value="NTES">NTES</option>
+                    </select>
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#123524] px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    {isHindi ? "टिकट स्थिति सेव करें" : "Save Verified Ticket"}
+                  </button>
+                </form>
+              )}
+
+              {/* 8 Travel Constraints */}
+              <div className="space-y-2 border-b border-slate-200 pb-3">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
+                  {isHindi ? "2. आपकी यात्रा शर्तें" : "2. Travel Constraints"}
+                </h2>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-slate-600">{isHindi ? "प्रस्थान (Origin)" : "Origin"}</span>
+                    <input
+                      type="text"
+                      value={chatState.constraints.origin}
+                      onChange={(e) => updateConstraint("origin", e.target.value.toUpperCase())}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-slate-600">{isHindi ? "गंतव्य (Dest)" : "Destination"}</span>
+                    <input
+                      type="text"
+                      value={chatState.constraints.destination}
+                      onChange={(e) => updateConstraint("destination", e.target.value.toUpperCase())}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-slate-600">{isHindi ? "यात्री संख्या" : "Passengers"}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={6}
+                      value={chatState.constraints.passengers}
+                      onChange={(e) => updateConstraint("passengers", Math.max(1, Number(e.target.value) || 1))}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-slate-600">{isHindi ? "अधिकतम बजट (₹)" : "Max Budget (₹)"}</span>
+                    <input
+                      type="number"
+                      placeholder="No limit"
+                      value={chatState.constraints.maxBudget ?? ""}
+                      onChange={(e) =>
+                        updateConstraint("maxBudget", e.target.value ? Number(e.target.value) : null)
+                      }
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-slate-600">{isHindi ? "अंतिम आगमन समय" : "Latest Arrival"}</span>
+                    <input
+                      type="text"
+                      placeholder="any or HH:MM"
+                      value={chatState.constraints.latestArrivalTime}
+                      onChange={(e) => updateConstraint("latestArrivalTime", e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-slate-600">{isHindi ? "श्रेणी (Class)" : "Preferred Class"}</span>
+                    <select
+                      value={chatState.constraints.preferredClass}
+                      onChange={(e) => updateConstraint("preferredClass", e.target.value as TrainClass)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    >
+                      <option value="any">Any</option>
+                      <option value="1A">1A</option>
+                      <option value="2A">2A</option>
+                      <option value="3A">3A</option>
+                      <option value="SL">SL</option>
+                      <option value="CC">CC</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-3 pt-1 text-xs text-slate-700">
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={chatState.constraints.dateFlexible}
+                      onChange={(e) => updateConstraint("dateFlexible", e.target.checked)}
+                    />
+                    <span>{isHindi ? "तिथि लचीली है" : "Date flexible"}</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={chatState.constraints.stationFlexible}
+                      onChange={(e) => updateConstraint("stationFlexible", e.target.checked)}
+                    />
+                    <span>{isHindi ? "नज़दीकी स्टेशन स्वीकार्य" : "Nearby stations OK"}</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={chatState.constraints.allowSplitOrConnecting}
+                      onChange={(e) => updateConstraint("allowSplitOrConnecting", e.target.checked)}
+                    />
+                    <span>{isHindi ? "समूह विभाजन / कनेक्टिंग ट्रेन" : "Split group / connecting OK"}</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Add Real Alternative Form */}
+              {chatState.mode === "real_verified" && (
+                <form onSubmit={handleAddRealAlternative} className="space-y-2 border-b border-slate-200 pb-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
+                    {isHindi ? "3. सत्यापित वैकल्पिक ट्रेन जोड़ें" : "3. Add Verified Alternative Train"}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+                    <input
+                      type="text"
+                      placeholder="Train No"
+                      value={altNum}
+                      onChange={(e) => setAltNum(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Train Name"
+                      value={altName}
+                      onChange={(e) => setAltName(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Dep (HH:MM)"
+                      value={altDep}
+                      onChange={(e) => setAltDep(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Arr (HH:MM)"
+                      value={altArr}
+                      onChange={(e) => setAltArr(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                    <select
+                      value={altClass}
+                      onChange={(e) => setAltClass(e.target.value as Exclude<TrainClass, "any">)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    >
+                      <option value="3A">3A</option>
+                      <option value="2A">2A</option>
+                      <option value="1A">1A</option>
+                      <option value="SL">SL</option>
+                      <option value="CC">CC</option>
+                    </select>
+                    <input
+                      type="number"
+                      placeholder="Avail Seats (blank = unverified)"
+                      value={altSeats}
+                      onChange={(e) => setAltSeats(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Fare/pax ₹ (blank = unverified)"
+                      value={altFare}
+                      onChange={(e) => setAltFare(e.target.value)}
+                      className="rounded-lg border border-slate-300 px-2 py-1"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#D97706] px-3 py-1 font-semibold text-white"
+                    >
+                      {isHindi ? "+ विकल्प जोड़ें" : "+ Add Option"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Side-by-Side Comparison */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
+                  {isHindi ? "4. विकल्पों की तुलना" : "4. Side-by-Side Comparison"}
+                </h2>
+                {evaluatedAlternatives.length === 0 ? (
+                  <p className="text-xs text-slate-600">
+                    {isHindi
+                      ? "अभी कोई विकल्प नहीं है। ऊपर से सत्यापित विकल्प जोड़ें या डेमो मोड आज़माएं।"
+                      : "No alternatives yet. Add a verified option above or switch to Demo Mode."}
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {evaluatedAlternatives.map((item) => {
+                      const alt = item.alternative;
+                      const reasons = isHindi ? item.reasonsHi : item.reasonsEn;
+                      const tradeoffs = isHindi ? item.tradeOffsHi : item.tradeOffsEn;
+                      return (
+                        <div
+                          key={alt.id}
+                          className="rounded-xl border border-slate-200 bg-[#FAF6EE]/60 p-3 text-xs space-y-1.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-[#123524]">
+                                {alt.trainNumber} {alt.trainName}
+                              </p>
+                              <p className="text-[11px] text-slate-600">
+                                {alt.boardingStation} ({alt.departureTime}) → {alt.destinationStation} ({alt.arrivalTime}) • {alt.duration}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${badgeColor(
+                                item.matchStatus
+                              )}`}
+                            >
+                              {item.matchStatus.replace("_", " ")}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2 text-[11px] font-medium text-slate-700">
+                            <span>Class: {alt.travelClass}</span>
+                            <span>• {alt.availabilityText}</span>
+                            <span>
+                              •{" "}
+                              {alt.farePerPassenger !== null
+                                ? `₹${alt.farePerPassenger}/pax (Total ₹${item.totalGroupFare})`
+                                : "Fare Unverified"}
+                            </span>
+                          </div>
+
+                          <p className="text-[10px] text-slate-500">
+                            Source: {alt.provenance.source} ({alt.provenance.verificationStatus})
+                          </p>
+
+                          <ul className="list-disc pl-4 text-[11px] text-slate-700 space-y-0.5">
+                            {reasons.map((r, i) => (
+                              <li key={i}>{r}</li>
+                            ))}
+                            {tradeoffs.map((t, i) => (
+                              <li key={`t-${i}`} className="text-amber-800">
+                                Trade-off: {t}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Verify & Proceed Handoff */}
+              <div className="rounded-lg bg-[#123524]/5 p-3 text-xs space-y-2">
+                <p className="font-semibold text-[#123524]">
+                  {isHindi
+                    ? "5. आधिकारिक प्लेटफॉर्म पर सत्यापित करें और बुक करें:"
+                    : "5. Verify & Proceed on Authorized Platform:"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {AUTHORIZED_PLATFORMS.map((p) => (
+                    <a
+                      key={p.name}
+                      href={p.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => markDecisionComplete("selected_alternative")}
+                      className="rounded-lg bg-[#123524] px-3 py-1.5 font-semibold text-white hover:bg-[#1A4B33]"
+                    >
+                      {p.name} ↗
+                    </a>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => markDecisionComplete("kept_original")}
+                    className="rounded-lg border border-[#123524]/30 bg-white px-3 py-1.5 font-semibold text-[#123524]"
+                  >
+                    {isHindi ? "मूल टिकट ही रखें" : "Keep Original Ticket"}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Chat Message Feed */}
+          <div role="log" aria-live="polite" className="space-y-3">
+            {messages.map((message) => {
+              const isBot = message.sender === "bot";
+              return (
+                <div
+                  key={message.id}
+                  className={`flex ${isBot ? "justify-start" : "justify-end"}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
+                      isBot
+                        ? "rounded-tl-sm border border-[#123524]/15 bg-white text-[#1F2937]"
+                        : "rounded-tr-sm bg-[#123524] text-white"
+                    }`}
+                  >
+                    <p className="whitespace-pre-line break-words">{message.text}</p>
+                    <p
+                      className={`mt-1 text-right text-[10px] ${
+                        isBot ? "text-[#6B7280]" : "text-[#FAF6EE]/75"
+                      }`}
+                    >
+                      {message.timestamp}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+        </div>
+
+        {/* Max 3 Primary Quick-Reply Buttons */}
+        {quickReplies.length > 0 && (
+          <div className="shrink-0 border-t border-[#123524]/10 bg-[#F6EFE2] px-4 py-2">
+            <div className="flex flex-wrap gap-2">
+              {quickReplies.slice(0, 3).map((option) => (
+                <button
+                  key={`${option.value}-${option.label}`}
+                  type="button"
+                  onClick={() => handleSendMessage(option.value, option.label)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-sm transition ${
+                    option.recommended
+                      ? "bg-[#123524] text-white hover:bg-[#1A4B33]"
+                      : "border border-[#123524]/25 bg-white text-[#123524] hover:bg-[#123524]/5"
+                  }`}
+                >
+                  {option.label}
                 </button>
               ))}
             </div>
           </div>
-        ) : null}
+        )}
 
-        {/* Scrollable Conversation Area */}
-        <main
-          aria-label="Conversation history"
-          className="flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden bg-[#F2EAD9]/70 px-3 py-4 sm:px-5"
+        {/* Composer */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendMessage(inputValue);
+          }}
+          className="shrink-0 border-t border-[#123524]/15 bg-white px-4 py-3"
         >
-          {messages.map((message) => {
-            const isUser = message.sender === "user";
-            return (
-              <div
-                key={message.id}
-                className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-              >
-                <div
-                  className={`min-w-0 max-w-[94%] rounded-2xl px-3.5 py-3 shadow-xs sm:max-w-[85%] sm:px-4 ${
-                    isUser
-                      ? "rounded-tr-sm bg-[#123524] text-white"
-                      : "rounded-tl-sm border border-[#123524]/12 bg-white text-[#17231C]"
-                  }`}
-                >
-                  <div className="mb-1 flex items-center justify-between gap-3">
-                    <span
-                      className={`text-[11px] font-bold ${
-                        isUser ? "text-[#FCD34D]" : "text-[#123524]"
-                      }`}
-                    >
-                      {isUser ? (isHindi ? "आप" : "You") : "RailSaathi"}
-                    </span>
-                    <time
-                      className={`text-[10px] ${
-                        isUser ? "text-[#D9E5DD]" : "text-[#4B5D52]"
-                      }`}
-                    >
-                      {message.timestamp}
-                    </time>
-                  </div>
-
-                  {message.card && !isUser ? (
-                    <ChatCardRenderer
-                      card={message.card}
-                      language={activeLang ?? "en"}
-                      onSubmitPreferences={handleSubmitPreferences}
-                      onSelectReminderMinutes={handleSelectReminderMinutes}
-                      onQuickAction={handleSendMessage}
-                    />
-                  ) : isUser ? (
-                    <p className="break-words whitespace-pre-line text-sm leading-relaxed">
-                      {message.text}
-                    </p>
-                  ) : (
-                    <FormattedText text={message.text} />
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {isLoading ? (
-            <div className="flex justify-start">
-              <div
-                role="status"
-                aria-live="polite"
-                className="rounded-2xl rounded-tl-sm border border-[#123524]/15 bg-white px-4 py-2.5 text-xs font-semibold text-[#123524] shadow-xs"
-              >
-                {isHindi
-                  ? "PNR विवरण जांचा जा रहा है..."
-                  : "Checking PNR details..."}
-              </div>
-            </div>
-          ) : null}
-
-          <div ref={messagesEndRef} />
-        </main>
-
-        {/* Quick-Reply Buttons + Input Composer */}
-        <footer className="shrink-0 border-t border-[#123524]/12 bg-white px-3 py-2.5 sm:px-4 sm:py-3">
-          {quickReplies.length > 0 ? (
-            <div
-              aria-label="Quick replies"
-              className="mb-2.5 flex flex-wrap gap-1.5 sm:gap-2"
-            >
-              {quickReplies.map((option) =>
-                option.externalUrl ? (
-                  <a
-                    key={`${option.label}-${option.value}`}
-                    href={option.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[34px] items-center rounded-full border border-[#123524] bg-white px-3 py-1.5 text-xs font-bold text-[#123524] transition hover:bg-[#FAF6EE]"
-                  >
-                    {option.label} ↗
-                  </a>
-                ) : (
-                  <button
-                    key={`${option.label}-${option.value}`}
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() => handleSendMessage(option.value, option.label)}
-                    className={`min-h-[34px] cursor-pointer rounded-full border px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
-                      option.prominent
-                        ? "border-[#B45309] bg-[#D97706] text-white shadow-xs hover:bg-[#B45309]"
-                        : "border-[#123524]/25 bg-[#FAF6EE] text-[#123524] hover:border-[#123524] hover:bg-[#FEF3C7]"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                )
-              )}
-            </div>
-          ) : null}
-
-          <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <label htmlFor="chat-message-input" className="sr-only">
-              Message RailSaathi
+              {isHindi ? "संदेश लिखें" : "Type your message"}
             </label>
             <input
               id="chat-message-input"
               ref={inputRef}
               type="text"
               value={inputValue}
-              onChange={(event) => setInputValue(event.target.value)}
+              onChange={(e) => setInputValue(e.target.value)}
               placeholder={inputPlaceholder}
-              autoComplete="off"
-              className="min-w-0 flex-1 rounded-xl border border-[#123524]/25 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#17231C] placeholder:text-[#4B5D52] focus:border-[#123524] focus:outline-none focus:ring-2 focus:ring-[#123524]/20"
+              className="w-full rounded-xl border border-[#123524]/20 bg-[#FAF6EE] px-3.5 py-2.5 text-sm text-[#1F2937] placeholder:text-[#6B7280] focus:border-[#123524] focus:outline-none focus:ring-2 focus:ring-[#123524]/20"
             />
             <button
               type="submit"
-              disabled={!inputValue.trim() || isLoading}
-              aria-label="Send message"
-              className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#123524] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1C4D35] disabled:cursor-not-allowed disabled:opacity-45"
+              disabled={!inputValue.trim()}
+              className="shrink-0 rounded-xl bg-[#123524] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1A4B33] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isHindi ? "भेजें" : "Send"}
             </button>
-          </form>
-        </footer>
+          </div>
+        </form>
       </div>
     </div>
   );

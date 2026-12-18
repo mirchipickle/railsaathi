@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import {
+  compareAlternatives,
+  createDefaultConstraints,
+  evaluateAlternative,
+} from "@/lib/decisionEngine";
+import { getDemoAlternatives, getDemoTicket, type AlternativeTrain } from "@/lib/railwayData";
+import {
+  createInitialMetrics,
+  getTaskDurationSeconds,
+} from "@/lib/usabilityMetrics";
+
+describe("RailSaathi V2 Decision Engine & Data Provenance", () => {
+  it("separates demo simulated data from unverified real-mode data", () => {
+    const demoTicket = getDemoTicket("0000000001");
+    expect(demoTicket?.provenance.mode).toBe("demo");
+    expect(demoTicket?.provenance.verificationStatus).toBe("simulated");
+
+    const unverifiedAlt: AlternativeTrain = {
+      id: "real-1",
+      trainNumber: "12951",
+      trainName: "Tejas Rajdhani",
+      boardingStation: "NDLS",
+      destinationStation: "MMCT",
+      departureTime: "16:55",
+      arrivalTime: "08:35",
+      duration: "15h 40m",
+      travelClass: "3A",
+      availabilityText: "Unverified",
+      availableSeats: null,
+      farePerPassenger: null,
+      isConnecting: false,
+      requiresDateFlexibility: false,
+      provenance: {
+        mode: "real_verified",
+        source: "IRCTC",
+        verificationStatus: "unverified",
+        lastUpdated: new Date().toISOString(),
+      },
+    };
+
+    const evaluated = evaluateAlternative(unverifiedAlt, createDefaultConstraints());
+    expect(evaluated.matchStatus).toBe("unverified");
+    expect(evaluated.totalGroupFare).toBeNull();
+  });
+
+  it("enforces group availability and budget constraints", () => {
+    const alts = getDemoAlternatives();
+    const constraints = {
+      ...createDefaultConstraints("NDLS", "MMCT", "2026-12-20", 4),
+      maxBudget: 8000,
+    };
+
+    const results = compareAlternatives(alts, constraints);
+    // 12926 Paschim Express: 18 seats, 1680 * 4 = 6720 <= 8000 (tradeoff due to BDTS)
+    const paschim = results.find((r) => r.alternative.trainNumber === "12926");
+    expect(paschim?.matchStatus).toBe("tradeoff");
+    expect(paschim?.totalGroupFare).toBe(6720);
+
+    // 12954 August Kranti: 6 seats, 2790 * 4 = 11160 > 8000 -> fails_constraints
+    const augustKranti = results.find((r) => r.alternative.trainNumber === "12954");
+    expect(augustKranti?.matchStatus).toBe("fails_constraints");
+  });
+
+  it("enforces arrival deadline constraints", () => {
+    const alts = getDemoAlternatives();
+    const constraints = {
+      ...createDefaultConstraints("NDLS", "MMCT", "2026-12-20", 1),
+      latestArrivalTime: "10:30",
+    };
+
+    const results = compareAlternatives(alts, constraints);
+    const paschim = results.find((r) => r.alternative.trainNumber === "12926");
+    // Arrives 14:55 > 10:30
+    expect(paschim?.matchStatus).toBe("fails_constraints");
+  });
+
+  it("computes privacy-safe usability metrics duration accurately", () => {
+    const start = 100000;
+    const metrics = createInitialMetrics(start);
+    expect(getTaskDurationSeconds(metrics, start + 45000)).toBe(45);
+  });
+});
