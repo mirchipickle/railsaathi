@@ -105,6 +105,15 @@ export function isValidPnrFormat(input: string): boolean {
   return /^\d{10}$/.test(input.trim());
 }
 
+export function createDefaultAlternativePreferences() {
+  return {
+    nearbyStations: true,
+    travelDate: false,
+    travelClass: false,
+    connectingTrains: false,
+  };
+}
+
 export function createInitialChatState(): ChatState {
   return {
     step: "awaiting_language",
