@@ -48,6 +48,33 @@ function formatCurrentTime(): string {
   });
 }
 
+function explainTicketStatus(status: string, isHindi: boolean): string {
+  const s = status.toUpperCase();
+  if (s.includes("CNF")) {
+    return isHindi
+      ? "CNF (Confirmed): आपकी सीट कन्फर्म है, आप सामान्य रूप से यात्रा कर सकते हैं।"
+      : "CNF (Confirmed): Your seat/berth is confirmed; you can board and travel normally.";
+  }
+  if (s.includes("RAC")) {
+    return isHindi
+      ? "RAC (Reservation Against Cancellation): आप ट्रेन में चढ़ सकते हैं और बैठने की सीट मिलेगी; अन्य यात्रियों के रद्द करने पर पूरा बर्थ मिल सकता है।"
+      : "RAC (Reservation Against Cancellation): You can board with a guaranteed sitting seat; it may upgrade to a full berth if others cancel.";
+  }
+  if (s.includes("RLWL") || s.includes("PQWL") || s.includes("TQWL") || s.includes("RQWL")) {
+    return isHindi
+      ? "कोटा वेटिंग लिस्ट (RLWL/PQWL/TQWL/RQWL): यह एक अलग कोटा प्रतीक्षा सूची है। अंतिम सीट आवंटन चार्ट तैयार होने पर तय होता है।"
+      : "Quota Waitlist (RLWL/PQWL/TQWL/RQWL): A quota-specific waitlist with its own separate queue; final allotment is decided at chart preparation.";
+  }
+  if (s.includes("WL")) {
+    return isHindi
+      ? "WL (Waitlisted): आपकी सीट अभी कन्फर्म नहीं है। अन्य यात्रियों के रद्द करने पर ही यह RAC या CNF हो सकती है।"
+      : "WL (Waitlisted): You do not have a confirmed seat yet; it moves to RAC/CNF only if other passengers cancel.";
+  }
+  return isHindi
+    ? `दर्ज स्थिति (${status}): कृपया चार्ट तैयार होने से पहले IRCTC या NTES पर लाइव स्थिति जांचें।`
+    : `Entered status (${status}): Please verify live status on IRCTC or NTES before chart preparation.`;
+}
+
 function createWelcomeMessages(id: string, timestamp: string): ChatMessage[] {
   return [
     {
@@ -698,6 +725,14 @@ export function ChatInterface() {
                       ? "वास्तविक यात्रा मार्गदर्शन (Real Journey Mode)"
                       : "Real Journey Guidance & Route Schedules"}
                   </p>
+                  {chatState.ticket && (
+                    <div className="rounded-lg border border-emerald-300 bg-white p-2 text-[11px] text-slate-700">
+                      <span className="font-semibold text-[#123524]">
+                        {chatState.ticket.trainNumber} {chatState.ticket.trainName} ({chatState.ticket.currentStatus}):{" "}
+                      </span>
+                      <span>{explainTicketStatus(chatState.ticket.currentStatus, isHindi)}</span>
+                    </div>
+                  )}
                   <p className="text-slate-700">
                     {isHindi
                       ? `आपकी शर्तें (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} यात्री${chatState.constraints.maxBudget ? `, अधिकतम ₹${chatState.constraints.maxBudget}` : ""}) तैयार हैं।`
