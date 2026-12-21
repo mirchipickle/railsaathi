@@ -91,6 +91,12 @@ export function ChatInterface() {
   const [realTrainName, setRealTrainName] = useState("");
   const [realStatus, setRealStatus] = useState("");
   const [realSource, setRealSource] = useState("IRCTC");
+  const [trainSuggestions, setTrainSuggestions] = useState<
+    { no: string; n: string; fc: string; tc: string; dep: string; arr: string; dh: number; dm: number }[]
+  >([]);
+  const [routeSuggestions, setRouteSuggestions] = useState<
+    { no: string; n: string; fc: string; tc: string; dep: string; arr: string; dh: number; dm: number }[]
+  >([]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -112,6 +118,57 @@ export function ChatInterface() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Autocomplete trains from data/processed/trains.min.json
+  useEffect(() => {
+    if (chatState.mode !== "real_verified" || realTrainNum.trim().length < 2) {
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/trains?q=${encodeURIComponent(realTrainNum.trim())}`, {
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.trains)) {
+          setTrainSuggestions(data.trains);
+          const exact = data.trains.find(
+            (t: { no: string }) => t.no === realTrainNum.trim()
+          );
+          if (exact) {
+            setRealTrainName(exact.n);
+            updateConstraint("origin", exact.fc);
+            updateConstraint("destination", exact.tc);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [realTrainNum, chatState.mode]);
+
+  // Fetch candidate route schedules in Real Journey Mode
+  useEffect(() => {
+    if (
+      chatState.mode !== "real_verified" ||
+      !chatState.constraints.origin ||
+      !chatState.constraints.destination
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    fetch(
+      `/api/trains?from=${encodeURIComponent(chatState.constraints.origin)}&to=${encodeURIComponent(chatState.constraints.destination)}`,
+      { signal: controller.signal }
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.trains)) {
+          setRouteSuggestions(data.trains);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [chatState.mode, chatState.constraints.origin, chatState.constraints.destination]);
 
   const activeLang = chatState.language;
   const isHindi = activeLang === "hi";
@@ -408,12 +465,20 @@ export function ChatInterface() {
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <input
                       type="text"
+                      list="train-suggestions"
                       placeholder={isHindi ? "ट्रेन नं. (जैसे 12952)" : "Train No (e.g. 12952)"}
                       value={realTrainNum}
                       onChange={(e) => setRealTrainNum(e.target.value)}
                       className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                       required
                     />
+                    <datalist id="train-suggestions">
+                      {trainSuggestions.map((t) => (
+                        <option key={t.no} value={t.no}>
+                          {t.no} — {t.n} ({t.fc} → {t.tc})
+                        </option>
+                      ))}
+                    </datalist>
                     <input
                       type="text"
                       placeholder={isHindi ? "ट्रेन का नाम" : "Train Name"}
@@ -614,17 +679,46 @@ export function ChatInterface() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-1.5">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-2">
                   <p className="font-bold text-[#123524]">
                     {isHindi
                       ? "वास्तविक यात्रा मार्गदर्शन (Real Journey Mode)"
-                      : "Real Journey Guidance"}
+                      : "Real Journey Guidance & Route Schedules"}
                   </p>
                   <p className="text-slate-700">
                     {isHindi
-                      ? `आपकी शर्तें (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} यात्री${chatState.constraints.maxBudget ? `, अधिकतम ₹${chatState.constraints.maxBudget}` : ""}) तैयार हैं। लाइव सीट उपलब्धता और किराया देखने के लिए नीचे दिए गए आधिकारिक IRCTC / NTES लिंक का उपयोग करें।`
-                      : `Your constraints (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} passenger(s)${chatState.constraints.maxBudget ? `, max ₹${chatState.constraints.maxBudget}` : ""}) are ready. Use the official IRCTC / NTES links below to check live availability and fares.`}
+                      ? `आपकी शर्तें (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} यात्री${chatState.constraints.maxBudget ? `, अधिकतम ₹${chatState.constraints.maxBudget}` : ""}) तैयार हैं।`
+                      : `Your constraints (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} passenger(s)${chatState.constraints.maxBudget ? `, max ₹${chatState.constraints.maxBudget}` : ""}) are ready.`}
                   </p>
+                  {routeSuggestions.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-[11px] font-semibold text-[#123524]">
+                        {isHindi
+                          ? "उपलब्ध ट्रेन समय-सारणी (उपलब्धता और किराया असत्यापित):"
+                          : "Matching Train Schedules (Availability & Fare Unverified):"}
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {routeSuggestions.slice(0, 6).map((t) => (
+                          <div
+                            key={t.no}
+                            className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-bold text-[#123524]">
+                                {t.no} {t.n}
+                              </span>
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                Unverified
+                              </span>
+                            </div>
+                            <p className="text-slate-600">
+                              {t.fc} ({t.dep}) → {t.tc} ({t.arr}) • {t.dh}h {t.dm}m
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
