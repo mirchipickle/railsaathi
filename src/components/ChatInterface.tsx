@@ -333,8 +333,8 @@ export function ChatInterface() {
         sender: "bot",
         timestamp: formatCurrentTime(),
         text: isHindi
-          ? `✅ टिकट विवरण सेव हो गया: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus})।\n\nअगला कदम:\n• अपनी यात्रा शर्तें (बजट, यात्री संख्या, समय-सीमा) जांचें।\n• नीचे दी गई ट्रेन समय-सारणी देखें और लाइव सीट/किराया जांचने के लिए IRCTC Official या NTES पर क्लिक करें।`
-          : `✅ Verified ticket saved: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus}).\n\nNext steps:\n• Review or adjust your travel constraints above.\n• Check the matching train schedules below and click IRCTC Official or NTES to verify live seats & fares.`,
+          ? `✅ टिकट विवरण सेव हो गया: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus})।\n\n📋 स्थिति का अर्थ:\n${explainTicketStatus(ticket.currentStatus, true)}\n\nअगला कदम:\n• अपनी यात्रा शर्तें (बजट, यात्री संख्या, समय-सीमा) जांचें।\n• नीचे दी गई ट्रेन समय-सारणी देखें और लाइव सीट/किराया जांचने के लिए IRCTC Official या NTES पर क्लिक करें।`
+          : `✅ Verified ticket saved: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus}).\n\n📋 What this status means:\n${explainTicketStatus(ticket.currentStatus, false)}\n\nNext steps:\n• Review or adjust your travel constraints above.\n• Check the matching train schedules below and click IRCTC Official or NTES to verify live seats & fares.`,
       },
     ]);
   }
