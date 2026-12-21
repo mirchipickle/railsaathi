@@ -293,7 +293,7 @@ export function ChatInterface() {
       ticket: newMode === "demo" ? prev.ticket : null,
       journeyStep: "status",
     }));
-    setShowDecisionPanel(newMode === "real_verified");
+    setShowDecisionPanel(true);
   }
 
   function handleSaveRealTicket(e: React.FormEvent) {
