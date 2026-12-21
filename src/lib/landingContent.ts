@@ -81,9 +81,9 @@ export interface LandingCopy {
 export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
   en: {
     logoSubtitle: "Ticket Companion",
-    bannerBadge: "Educational Prototype • Phase 1.1",
+    bannerBadge: "Educational Prototype • V2",
     bannerText:
-      "Conversational web prototype using simulated railway data — not an official WhatsApp or IRCTC service.",
+      "Dual-mode railway decision assistant: Demo Mode (simulated data) & Real Journey Mode (manually entered, user-verified data — no live IRCTC API).",
     nav: {
       benefits: "Benefits",
       howToTry: "Try Demo",
@@ -93,11 +93,11 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     hero: {
       badgePrimary: "Bilingual Conversational Web App",
-      badgeSecondary: "Phase 1.1 • Demo Mode",
+      badgeSecondary: "V2 • Demo & Real Modes",
       headlineLine1: "Less uncertainty.",
       headlineLine2: "Better travel decisions.",
       intro:
-        "RailSaathi is a bilingual English and Hindi conversational web assistant for Indian railway passengers. Inspect WL, RLWL, PQWL, TQWL, RQWL, RAC, CNF, and mixed-status tickets in compact cards and explore simulated alternatives clearly.",
+        "RailSaathi V2 is a bilingual English and Hindi decision assistant for Indian railway passengers. Compare alternatives by group fare, seat availability, total budget, and arrival deadlines—in Demo Mode (simulated) or Real Journey Mode (manually entered from IRCTC/NTES).",
       disclaimer:
         "This is an educational conversational web prototype using simulated railway data, not an official WhatsApp or IRCTC service.",
       primaryCta: "Start Chat",

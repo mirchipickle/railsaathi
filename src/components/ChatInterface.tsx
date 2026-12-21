@@ -24,7 +24,7 @@ import {
 } from "@/lib/usabilityMetrics";
 import {
   BILINGUAL_WELCOME_MESSAGE,
-  createInitialChatState,
+  hydrateChatStateFromSession,
   LANGUAGE_PROMPT_QUICK_REPLIES,
   processChatInput,
   runChatAction,
@@ -69,20 +69,9 @@ const JOURNEY_STEPS: { id: JourneyStep; en: string; hi: string }[] = [
 ];
 
 export function ChatInterface() {
-  const [chatState, setChatState] = useState<ChatState>(() => {
-    const initial = createInitialChatState();
-    const saved = loadSessionState();
-    if (saved && saved.language) {
-      return {
-        ...initial,
-        language: saved.language,
-        mode: saved.mode,
-        journeyStep: saved.journeyStep,
-        constraints: saved.constraints,
-      };
-    }
-    return initial;
-  });
+  const [chatState, setChatState] = useState<ChatState>(() =>
+    hydrateChatStateFromSession(loadSessionState())
+  );
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     createWelcomeMessages("welcome-1", "Just now")
   );
@@ -94,7 +83,9 @@ export function ChatInterface() {
     const saved = loadSessionState();
     return saved?.metrics ?? createInitialMetrics();
   });
-  const [showDecisionPanel, setShowDecisionPanel] = useState(false);
+  const [showDecisionPanel, setShowDecisionPanel] = useState(
+    () => chatState.mode === "real_verified" || chatState.journeyStep !== "status"
+  );
 
   // Real Journey Mode form states
   const [realTrainNum, setRealTrainNum] = useState("");

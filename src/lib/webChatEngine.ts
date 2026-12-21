@@ -130,16 +130,41 @@ export function createDefaultAlternativePreferences() {
   };
 }
 
-export function createInitialChatState(): ChatState {
+export function createInitialChatState(mode: DataMode = "demo"): ChatState {
   return {
     step: "awaiting_language",
     language: null,
     activePnr: null,
-    mode: "demo",
+    mode,
     journeyStep: "status",
     ticket: null,
     constraints: createDefaultConstraints(),
-    alternatives: getDemoAlternatives(),
+    alternatives: mode === "demo" ? getDemoAlternatives() : [],
+  };
+}
+
+export function hydrateChatStateFromSession(
+  saved: {
+    language: ChatLanguage | null;
+    mode: DataMode;
+    journeyStep: JourneyStep;
+    constraints: TravelConstraints;
+  } | null
+): ChatState {
+  if (!saved || !saved.language) {
+    return createInitialChatState("demo");
+  }
+
+  const isReal = saved.mode === "real_verified";
+  return {
+    step: isReal ? "ticket_shown" : "awaiting_pnr",
+    language: saved.language,
+    activePnr: null,
+    mode: saved.mode,
+    journeyStep: saved.journeyStep,
+    ticket: null,
+    constraints: saved.constraints,
+    alternatives: isReal ? [] : getDemoAlternatives(),
   };
 }
 

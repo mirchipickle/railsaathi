@@ -9,6 +9,10 @@ import {
   createInitialMetrics,
   getTaskDurationSeconds,
 } from "@/lib/usabilityMetrics";
+import {
+  createInitialChatState,
+  hydrateChatStateFromSession,
+} from "@/lib/webChatEngine";
 
 describe("RailSaathi V2 Decision Engine & Data Provenance", () => {
   it("separates demo simulated data from unverified real-mode data", () => {
@@ -79,5 +83,32 @@ describe("RailSaathi V2 Decision Engine & Data Provenance", () => {
     const start = 100000;
     const metrics = createInitialMetrics(start);
     expect(getTaskDurationSeconds(metrics, start + 45000)).toBe(45);
+  });
+
+  it("never restores simulated alternatives after Demo -> Real Mode -> Reload", () => {
+    const realInitial = createInitialChatState("real_verified");
+    expect(realInitial.alternatives).toEqual([]);
+    expect(realInitial.ticket).toBeNull();
+
+    const customConstraints = {
+      ...createDefaultConstraints("NDLS", "MMCT", "2026-12-22", 3),
+      maxBudget: 9000,
+      latestArrivalTime: "11:00",
+    };
+
+    const hydrated = hydrateChatStateFromSession({
+      language: "hi",
+      mode: "real_verified",
+      journeyStep: "compare",
+      constraints: customConstraints,
+    });
+
+    expect(hydrated.mode).toBe("real_verified");
+    expect(hydrated.language).toBe("hi");
+    expect(hydrated.journeyStep).toBe("compare");
+    expect(hydrated.constraints).toEqual(customConstraints);
+    expect(hydrated.alternatives).toEqual([]);
+    expect(hydrated.ticket).toBeNull();
+    expect(hydrated.activePnr).toBeNull();
   });
 });
