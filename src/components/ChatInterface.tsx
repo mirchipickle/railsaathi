@@ -10,7 +10,6 @@ import {
 import {
   AUTHORIZED_PLATFORMS,
   getDemoAlternatives,
-  type AlternativeTrain,
   type DataMode,
   type TicketInfo,
   type TrainClass,
@@ -92,15 +91,6 @@ export function ChatInterface() {
   const [realTrainName, setRealTrainName] = useState("");
   const [realStatus, setRealStatus] = useState("");
   const [realSource, setRealSource] = useState("IRCTC");
-
-  // Real Alternative form states
-  const [altNum, setAltNum] = useState("");
-  const [altName, setAltName] = useState("");
-  const [altDep, setAltDep] = useState("");
-  const [altArr, setAltArr] = useState("");
-  const [altClass, setAltClass] = useState<Exclude<TrainClass, "any">>("3A");
-  const [altSeats, setAltSeats] = useState("");
-  const [altFare, setAltFare] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -235,47 +225,6 @@ export function ChatInterface() {
       ticket,
       journeyStep: "constraints",
     }));
-  }
-
-  function handleAddRealAlternative(e: React.FormEvent) {
-    e.preventDefault();
-    if (!altNum.trim() || !altName.trim()) return;
-    const seatsNum = altSeats.trim() ? Number(altSeats) : null;
-    const fareNum = altFare.trim() ? Number(altFare) : null;
-    const isVerified = seatsNum !== null && fareNum !== null && !Number.isNaN(seatsNum) && !Number.isNaN(fareNum);
-
-    const newAlt: AlternativeTrain = {
-      id: `real-${Date.now()}`,
-      trainNumber: altNum.trim(),
-      trainName: altName.trim(),
-      boardingStation: chatState.constraints.origin,
-      destinationStation: chatState.constraints.destination,
-      departureTime: altDep.trim() || "TBD",
-      arrivalTime: altArr.trim() || "TBD",
-      duration: "User-entered",
-      travelClass: altClass,
-      availabilityText: seatsNum !== null ? `AVL ${seatsNum}` : "Unverified",
-      availableSeats: seatsNum,
-      farePerPassenger: fareNum,
-      isConnecting: false,
-      requiresDateFlexibility: false,
-      provenance: {
-        mode: "real_verified",
-        source: realSource,
-        verificationStatus: isVerified ? "verified" : "unverified",
-        lastUpdated: new Date().toISOString(),
-      },
-    };
-
-    setChatState((prev) => ({
-      ...prev,
-      alternatives: [...prev.alternatives, newAlt],
-      journeyStep: "compare",
-    }));
-    setAltNum("");
-    setAltName("");
-    setAltSeats("");
-    setAltFare("");
   }
 
   function updateConstraint<K extends keyof TravelConstraints>(
@@ -600,90 +549,12 @@ export function ChatInterface() {
                 </div>
               </div>
 
-              {/* Add Real Alternative Form */}
-              {chatState.mode === "real_verified" && (
-                <form onSubmit={handleAddRealAlternative} className="space-y-2 border-b border-slate-200 pb-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
-                    {isHindi ? "3. सत्यापित वैकल्पिक ट्रेन जोड़ें" : "3. Add Verified Alternative Train"}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
-                    <input
-                      type="text"
-                      placeholder="Train No"
-                      value={altNum}
-                      onChange={(e) => setAltNum(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder="Train Name"
-                      value={altName}
-                      onChange={(e) => setAltName(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder="Dep (HH:MM)"
-                      value={altDep}
-                      onChange={(e) => setAltDep(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Arr (HH:MM)"
-                      value={altArr}
-                      onChange={(e) => setAltArr(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                    />
-                    <select
-                      value={altClass}
-                      onChange={(e) => setAltClass(e.target.value as Exclude<TrainClass, "any">)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                    >
-                      <option value="3A">3A</option>
-                      <option value="2A">2A</option>
-                      <option value="1A">1A</option>
-                      <option value="SL">SL</option>
-                      <option value="CC">CC</option>
-                    </select>
-                    <input
-                      type="number"
-                      placeholder="Avail Seats (blank = unverified)"
-                      value={altSeats}
-                      onChange={(e) => setAltSeats(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Fare/pax ₹ (blank = unverified)"
-                      value={altFare}
-                      onChange={(e) => setAltFare(e.target.value)}
-                      className="rounded-lg border border-slate-300 px-2 py-1"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-[#D97706] px-3 py-1 font-semibold text-white"
-                    >
-                      {isHindi ? "+ विकल्प जोड़ें" : "+ Add Option"}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* Side-by-Side Comparison */}
-              <div className="space-y-2">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
-                  {isHindi ? "4. विकल्पों की तुलना" : "4. Side-by-Side Comparison"}
-                </h2>
-                {evaluatedAlternatives.length === 0 ? (
-                  <p className="text-xs text-slate-600">
-                    {isHindi
-                      ? "अभी कोई विकल्प नहीं है। ऊपर से सत्यापित विकल्प जोड़ें या डेमो मोड आज़माएं।"
-                      : "No alternatives yet. Add a verified option above or switch to Demo Mode."}
-                  </p>
-                ) : (
+              {/* Side-by-Side Comparison (Demo Mode) or Real Mode Guidance */}
+              {chatState.mode === "demo" ? (
+                <div className="space-y-2">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-[#123524]">
+                    {isHindi ? "4. विकल्पों की तुलना (Demo)" : "4. Side-by-Side Comparison (Demo)"}
+                  </h2>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {evaluatedAlternatives.map((item) => {
                       const alt = item.alternative;
@@ -741,8 +612,21 @@ export function ChatInterface() {
                       );
                     })}
                   </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-1.5">
+                  <p className="font-bold text-[#123524]">
+                    {isHindi
+                      ? "वास्तविक यात्रा मार्गदर्शन (Real Journey Mode)"
+                      : "Real Journey Guidance"}
+                  </p>
+                  <p className="text-slate-700">
+                    {isHindi
+                      ? `आपकी शर्तें (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} यात्री${chatState.constraints.maxBudget ? `, अधिकतम ₹${chatState.constraints.maxBudget}` : ""}) तैयार हैं। लाइव सीट उपलब्धता और किराया देखने के लिए नीचे दिए गए आधिकारिक IRCTC / NTES लिंक का उपयोग करें।`
+                      : `Your constraints (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} passenger(s)${chatState.constraints.maxBudget ? `, max ₹${chatState.constraints.maxBudget}` : ""}) are ready. Use the official IRCTC / NTES links below to check live availability and fares.`}
+                  </p>
+                </div>
+              )}
 
               {/* 5. Verify & Proceed Handoff */}
               <div className="rounded-lg bg-[#123524]/5 p-3 text-xs space-y-2">
