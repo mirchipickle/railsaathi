@@ -17,6 +17,20 @@ export interface RawTrainRecord {
 
 const TRAINS = trainsData as RawTrainRecord[];
 
+const STATION_ALIASES: Record<string, string[]> = {
+  MMCT: ["MMCT", "BCT", "BDTS", "CSMT", "CSTM", "LTT"],
+  BCT: ["BCT", "MMCT", "BDTS", "CSMT", "CSTM", "LTT"],
+  CSMT: ["CSMT", "CSTM", "MMCT", "BCT", "LTT"],
+  CSTM: ["CSTM", "CSMT", "MMCT", "BCT", "LTT"],
+  NDLS: ["NDLS", "NZM", "DLI", "DEE", "ANVT"],
+  NZM: ["NZM", "NDLS", "DLI", "DEE", "ANVT"],
+};
+
+function expandStation(code: string): string[] {
+  const upper = code.toUpperCase();
+  return STATION_ALIASES[upper] ?? [upper];
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") ?? "").trim().toLowerCase();
@@ -24,8 +38,10 @@ export async function GET(request: Request) {
   const to = (searchParams.get("to") ?? "").trim().toUpperCase();
 
   if (from && to) {
+    const fromSet = new Set(expandStation(from));
+    const toSet = new Set(expandStation(to));
     const matches = TRAINS.filter(
-      (t) => t.fc.toUpperCase() === from && t.tc.toUpperCase() === to
+      (t) => fromSet.has(t.fc.toUpperCase()) && toSet.has(t.tc.toUpperCase())
     ).slice(0, 10);
     return NextResponse.json({ trains: matches });
   }
