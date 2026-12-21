@@ -60,10 +60,25 @@ function explainTicketStatus(status: string, isHindi: boolean): string {
       ? "RAC (Reservation Against Cancellation): आप ट्रेन में चढ़ सकते हैं और बैठने की सीट मिलेगी; अन्य यात्रियों के रद्द करने पर पूरा बर्थ मिल सकता है।"
       : "RAC (Reservation Against Cancellation): You can board with a guaranteed sitting seat; it may upgrade to a full berth if others cancel.";
   }
-  if (s.includes("RLWL") || s.includes("PQWL") || s.includes("TQWL") || s.includes("RQWL")) {
+  if (s.includes("RLWL")) {
     return isHindi
-      ? "कोटा वेटिंग लिस्ट (RLWL/PQWL/TQWL/RQWL): यह एक अलग कोटा प्रतीक्षा सूची है। अंतिम सीट आवंटन चार्ट तैयार होने पर तय होता है।"
-      : "Quota Waitlist (RLWL/PQWL/TQWL/RQWL): A quota-specific waitlist with its own separate queue; final allotment is decided at chart preparation.";
+      ? `RLWL (Remote Location Waitlist — ${status}): यह मध्यवर्ती स्टेशनों के लिए अलग कोटा प्रतीक्षा सूची है। अंतिम सीट आवंटन चार्ट तैयार होने पर तय होता है।`
+      : `RLWL (Remote Location Waitlist — ${status}): A separate waitlist quota for intermediate stations. Final allotment is decided at chart preparation.`;
+  }
+  if (s.includes("PQWL")) {
+    return isHindi
+      ? `PQWL (Pooled Quota Waitlist — ${status}): यह कई छोटे स्टेशनों के साझा कोटे की प्रतीक्षा सूची है।`
+      : `PQWL (Pooled Quota Waitlist — ${status}): A shared waitlist quota across intermediate stations.`;
+  }
+  if (s.includes("TQWL")) {
+    return isHindi
+      ? `TQWL (Tatkal Waitlist — ${status}): यह तत्काल कोटा प्रतीक्षा सूची है; यह सीधे CNF होती है (RAC नहीं)।`
+      : `TQWL (Tatkal Waitlist — ${status}): Tatkal quota waitlist; it upgrades directly to CNF (no RAC).`;
+  }
+  if (s.includes("RQWL")) {
+    return isHindi
+      ? `RQWL (Roadside Quota Waitlist — ${status}): यह रोडसाइड कोटा प्रतीक्षा सूची है।`
+      : `RQWL (Roadside Quota Waitlist — ${status}): A roadside quota waitlist.`;
   }
   if (s.includes("WL")) {
     return isHindi
