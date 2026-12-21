@@ -421,13 +421,17 @@ export function processChatInput(
   }
 
   if (normalized === "compare" || trimmed === "तुलना") {
+    const isReal = state.mode === "real_verified";
     return {
       nextState: {
         ...state,
         journeyStep: "compare",
       },
-      replyText:
-        activeLang === "hi"
+      replyText: isReal
+        ? activeLang === "hi"
+          ? "रियल जर्नी मोड में, नीचे पैनल में उपलब्ध ट्रेन समय-सारणी दिखाई गई है (लाइव सीट और किराया असत्यापित हैं)। लाइव उपलब्धता और किराए की तुलना के लिए IRCTC Official या NTES का उपयोग करें।"
+          : "In Real Journey Mode, matching train schedules are shown in the panel below (live seats & fares are Unverified). Use IRCTC Official or NTES to compare live availability and fares."
+        : activeLang === "hi"
           ? "नीचे आपकी शर्तों के आधार पर उपलब्ध विकल्पों की तुलना दिखाई गई है।"
           : "Below is the side-by-side comparison of alternatives evaluated against your constraints.",
       quickReplies: POST_TICKET_QUICK_REPLIES[activeLang].slice(0, 3),
