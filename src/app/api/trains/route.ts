@@ -26,9 +26,29 @@ const STATION_ALIASES: Record<string, string[]> = {
   NZM: ["NZM", "NDLS", "DLI", "DEE", "ANVT"],
 };
 
+const CITY_TO_CODE: Record<string, string> = {
+  ASANSOL: "ASN",
+  BHUBANESWAR: "BBS",
+  BHUWANESHWAR: "BBS",
+  DELHI: "NDLS",
+  "NEW DELHI": "NDLS",
+  MUMBAI: "MMCT",
+  KOLKATA: "HWH",
+  HOWRAH: "HWH",
+  CHENNAI: "MAS",
+  BENGALURU: "SBC",
+  BANGALORE: "SBC",
+  HYDERABAD: "SC",
+  SECUNDERABAD: "SC",
+  PATNA: "PNBE",
+  JAIPUR: "JP",
+  AHMEDABAD: "ADI",
+};
+
 function expandStation(code: string): string[] {
-  const upper = code.toUpperCase();
-  return STATION_ALIASES[upper] ?? [upper];
+  const upper = code.trim().toUpperCase();
+  const mapped = CITY_TO_CODE[upper] ?? upper;
+  return STATION_ALIASES[mapped] ?? [mapped];
 }
 
 export async function GET(request: Request) {

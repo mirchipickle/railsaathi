@@ -703,7 +703,7 @@ export function ChatInterface() {
                       ? `आपकी शर्तें (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} यात्री${chatState.constraints.maxBudget ? `, अधिकतम ₹${chatState.constraints.maxBudget}` : ""}) तैयार हैं।`
                       : `Your constraints (${chatState.constraints.origin} → ${chatState.constraints.destination}, ${chatState.constraints.passengers} passenger(s)${chatState.constraints.maxBudget ? `, max ₹${chatState.constraints.maxBudget}` : ""}) are ready.`}
                   </p>
-                  {routeSuggestions.length > 0 && (
+                  {routeSuggestions.length > 0 ? (
                     <div className="space-y-1.5 pt-1">
                       <p className="text-[11px] font-semibold text-[#123524]">
                         {isHindi
@@ -731,6 +731,12 @@ export function ChatInterface() {
                         ))}
                       </div>
                     </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-600 pt-1">
+                      {isHindi
+                        ? `${chatState.constraints.origin} → ${chatState.constraints.destination} के लिए स्टैटिक डेटासेट में कोई सीधी ट्रेन नहीं मिली। कृपया नीचे IRCTC Official या NTES पर जांचें।`
+                        : `No direct schedules found in the static dataset for ${chatState.constraints.origin} → ${chatState.constraints.destination}. Please check IRCTC Official or NTES below.`}
+                    </p>
                   )}
                 </div>
               )}
