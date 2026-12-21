@@ -39,8 +39,22 @@ export interface QuickReplyOption {
   recommended?: boolean;
 }
 
+export const OFFICIAL_IRCTC_URL = "https://www.irctc.co.in/nget/train-search";
+export const OFFICIAL_IRCTC_CHARTS_URL = "https://www.irctc.co.in/online-charts/";
+
+export interface AlternativePreferences {
+  nearbyStations: boolean;
+  travelDate: boolean;
+  travelClass: boolean;
+  connectingTrains: boolean;
+}
+
+export type ChatResponseCard = Record<string, unknown>;
+export type KnowMoreSection = string;
+
 export interface ChatState {
   step: ChatStep;
+  previousStep?: ChatStep | null;
   language: ChatLanguage | null;
   activePnr: string | null;
   mode: DataMode;
@@ -48,6 +62,8 @@ export interface ChatState {
   ticket: TicketInfo | null;
   constraints: TravelConstraints;
   alternatives: AlternativeTrain[];
+  alternativePrefs?: AlternativePreferences;
+  reminderMinutes?: number | null;
 }
 
 export interface ChatTurnResult {
