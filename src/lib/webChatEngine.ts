@@ -469,11 +469,17 @@ export function processChatInput(
     };
   }
 
-  if (state.step === "awaiting_pnr") {
+  const looksLikePnrAttempt =
+    /^\d+$/.test(trimmed) || /^[a-zA-Z0-9]{8,12}$/.test(trimmed);
+
+  if (state.step === "awaiting_pnr" || looksLikePnrAttempt) {
     return {
       nextState: state,
       replyText: getInvalidPnrFormatMessage(activeLang),
-      quickReplies: DEMO_PNR_QUICK_REPLIES[activeLang].slice(0, 3),
+      quickReplies:
+        state.step === "awaiting_pnr"
+          ? DEMO_PNR_QUICK_REPLIES[activeLang].slice(0, 3)
+          : POST_TICKET_QUICK_REPLIES[activeLang].slice(0, 3),
     };
   }
 

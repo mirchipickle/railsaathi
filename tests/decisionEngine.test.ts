@@ -12,7 +12,9 @@ import {
 import {
   createInitialChatState,
   hydrateChatStateFromSession,
+  processChatInput,
 } from "@/lib/webChatEngine";
+import { parseTicketStatus } from "@/lib/ticketStatus";
 
 describe("RailSaathi V2 Decision Engine & Data Provenance", () => {
   it("separates demo simulated data from unverified real-mode data", () => {
@@ -110,5 +112,31 @@ describe("RailSaathi V2 Decision Engine & Data Provenance", () => {
     expect(hydrated.alternatives).toEqual([]);
     expect(hydrated.ticket).toBeNull();
     expect(hydrated.activePnr).toBeNull();
+  });
+
+  it("never interprets mixed status '4 CNF, 2 RLWL' as fully confirmed", () => {
+    const parsed = parseTicketStatus("4 CNF, 2 RLWL");
+    expect(parsed.isMixed).toBe(true);
+    expect(parsed.cnfCount).toBe(4);
+    expect(parsed.racCount).toBe(0);
+    expect(parsed.wlCount).toBe(2);
+    expect(parsed.summaryEn).toContain("NOT fully confirmed");
+    expect(parsed.summaryEn).toContain("Confirmed: 4, RAC: 0, Waitlisted: 2");
+  });
+
+  it("asks for clarification on ambiguous ticket status", () => {
+    const parsed = parseTicketStatus("XYZ 99");
+    expect(parsed.isRecognized).toBe(false);
+    expect(parsed.summaryEn).toContain("IRCTC / NTES");
+  });
+
+  it("rejects invalid PNR-like inputs even after ticket_shown stage", () => {
+    const initial = createInitialChatState("demo");
+    const langRes = processChatInput(initial, "1");
+    const ticketRes = processChatInput(langRes.nextState, "0000000001");
+    expect(ticketRes.nextState.step).toBe("ticket_shown");
+
+    const invalidRes = processChatInput(ticketRes.nextState, "12345");
+    expect(invalidRes.replyText).toContain("valid 10-digit PNR");
   });
 });

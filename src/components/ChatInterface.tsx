@@ -48,47 +48,7 @@ function formatCurrentTime(): string {
   });
 }
 
-function explainTicketStatus(status: string, isHindi: boolean): string {
-  const s = status.toUpperCase();
-  if (s.includes("CNF")) {
-    return isHindi
-      ? "CNF (Confirmed): आपकी सीट कन्फर्म है, आप सामान्य रूप से यात्रा कर सकते हैं।"
-      : "CNF (Confirmed): Your seat/berth is confirmed; you can board and travel normally.";
-  }
-  if (s.includes("RAC")) {
-    return isHindi
-      ? "RAC (Reservation Against Cancellation): आप ट्रेन में चढ़ सकते हैं और बैठने की सीट मिलेगी; अन्य यात्रियों के रद्द करने पर पूरा बर्थ मिल सकता है।"
-      : "RAC (Reservation Against Cancellation): You can board with a guaranteed sitting seat; it may upgrade to a full berth if others cancel.";
-  }
-  if (s.includes("RLWL")) {
-    return isHindi
-      ? `RLWL (Remote Location Waitlist — ${status}): यह मध्यवर्ती स्टेशनों के लिए अलग कोटा प्रतीक्षा सूची है। अंतिम सीट आवंटन चार्ट तैयार होने पर तय होता है।`
-      : `RLWL (Remote Location Waitlist — ${status}): A separate waitlist quota for intermediate stations. Final allotment is decided at chart preparation.`;
-  }
-  if (s.includes("PQWL")) {
-    return isHindi
-      ? `PQWL (Pooled Quota Waitlist — ${status}): यह कई छोटे स्टेशनों के साझा कोटे की प्रतीक्षा सूची है।`
-      : `PQWL (Pooled Quota Waitlist — ${status}): A shared waitlist quota across intermediate stations.`;
-  }
-  if (s.includes("TQWL")) {
-    return isHindi
-      ? `TQWL (Tatkal Waitlist — ${status}): यह तत्काल कोटा प्रतीक्षा सूची है; यह सीधे CNF होती है (RAC नहीं)।`
-      : `TQWL (Tatkal Waitlist — ${status}): Tatkal quota waitlist; it upgrades directly to CNF (no RAC).`;
-  }
-  if (s.includes("RQWL")) {
-    return isHindi
-      ? `RQWL (Roadside Quota Waitlist — ${status}): यह रोडसाइड कोटा प्रतीक्षा सूची है।`
-      : `RQWL (Roadside Quota Waitlist — ${status}): A roadside quota waitlist.`;
-  }
-  if (s.includes("WL")) {
-    return isHindi
-      ? "WL (Waitlisted): आपकी सीट अभी कन्फर्म नहीं है। अन्य यात्रियों के रद्द करने पर ही यह RAC या CNF हो सकती है।"
-      : "WL (Waitlisted): You do not have a confirmed seat yet; it moves to RAC/CNF only if other passengers cancel.";
-  }
-  return isHindi
-    ? `दर्ज स्थिति (${status}): कृपया चार्ट तैयार होने से पहले IRCTC या NTES पर लाइव स्थिति जांचें।`
-    : `Entered status (${status}): Please verify live status on IRCTC or NTES before chart preparation.`;
-}
+import { interpretTicketStatus } from "@/lib/ticketStatus";
 
 function createWelcomeMessages(id: string, timestamp: string): ChatMessage[] {
   return [
@@ -204,12 +164,15 @@ export function ChatInterface() {
     )
       .then((r) => r.json())
       .then((data) => {
-        if (Array.isArray(data.trains)) {
-          setRouteSuggestions(data.trains);
-        }
+        setRouteSuggestions(Array.isArray(data.trains) ? data.trains : []);
       })
-      .catch(() => {});
-    return () => controller.abort();
+      .catch(() => {
+        setRouteSuggestions([]);
+      });
+    return () => {
+      controller.abort();
+      setRouteSuggestions([]);
+    };
   }, [chatState.mode, chatState.constraints.origin, chatState.constraints.destination]);
 
   const activeLang = chatState.language;
@@ -333,8 +296,8 @@ export function ChatInterface() {
         sender: "bot",
         timestamp: formatCurrentTime(),
         text: isHindi
-          ? `✅ टिकट विवरण सेव हो गया: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus})।\n\n📋 स्थिति का अर्थ:\n${explainTicketStatus(ticket.currentStatus, true)}\n\nअगला कदम:\n• अपनी यात्रा शर्तें (बजट, यात्री संख्या, समय-सीमा) जांचें।\n• नीचे दी गई ट्रेन समय-सारणी देखें और लाइव सीट/किराया जांचने के लिए IRCTC Official या NTES पर क्लिक करें।`
-          : `✅ Verified ticket saved: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus}).\n\n📋 What this status means:\n${explainTicketStatus(ticket.currentStatus, false)}\n\nNext steps:\n• Review or adjust your travel constraints above.\n• Check the matching train schedules below and click IRCTC Official or NTES to verify live seats & fares.`,
+          ? `✅ टिकट विवरण सेव हो गया: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus})।\n\n📋 स्थिति का अर्थ:\n${interpretTicketStatus(ticket.currentStatus, true)}\n\nअगला कदम:\n• अपनी यात्रा शर्तें (बजट, यात्री संख्या, समय-सीमा) जांचें।\n• नीचे दी गई ट्रेन समय-सारणी देखें और लाइव सीट/किराया जांचने के लिए IRCTC Official या NTES पर क्लिक करें।`
+          : `✅ Verified ticket saved: ${ticket.trainNumber} ${ticket.trainName} (${ticket.currentStatus}).\n\n📋 What this status means:\n${interpretTicketStatus(ticket.currentStatus, false)}\n\nNext steps:\n• Review or adjust your travel constraints above.\n• Check the matching train schedules below and click IRCTC Official or NTES to verify live seats & fares.`,
       },
     ]);
   }
@@ -745,7 +708,7 @@ export function ChatInterface() {
                       <span className="font-semibold text-[#123524]">
                         {chatState.ticket.trainNumber} {chatState.ticket.trainName} ({chatState.ticket.currentStatus}):{" "}
                       </span>
-                      <span>{explainTicketStatus(chatState.ticket.currentStatus, isHindi)}</span>
+                      <span>{interpretTicketStatus(chatState.ticket.currentStatus, isHindi)}</span>
                     </div>
                   )}
                   <p className="text-slate-700">
@@ -757,8 +720,8 @@ export function ChatInterface() {
                     <div className="space-y-1.5 pt-1">
                       <p className="text-[11px] font-semibold text-[#123524]">
                         {isHindi
-                          ? "उपलब्ध ट्रेन समय-सारणी (उपलब्धता और किराया असत्यापित):"
-                          : "Matching Train Schedules (Availability & Fare Unverified):"}
+                          ? "उपलब्ध ट्रेन समय-सारणी (स्टैटिक स्नैपशॉट — लाइव सीट और किराया असत्यापित):"
+                          : "Matching Train Schedules (Static Snapshot — Live Seats & Fares Unverified):"}
                       </p>
                       <div className="grid gap-2 sm:grid-cols-2">
                         {routeSuggestions.slice(0, 6).map((t) => (

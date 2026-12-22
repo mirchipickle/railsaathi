@@ -105,7 +105,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     preview: {
       title: "RailSaathi Web Chat Preview",
-      subtitle: "Illustrative Phase 1.1 conversation",
+      subtitle: "Illustrative V2 conversation",
       badge: "Demo Data",
       userGreeting: "English (1)",
       botMenu:
@@ -123,7 +123,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           id: "understand",
           title: "Understand your ticket",
-          status: "16 demo PNR scenarios live in Phase 1.1",
+          status: "3 demo PNR scenarios + Real Journey Mode live in V2",
           description:
             "Clear, jargon-free explanations of WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL, RAC, CNF, and mixed bookings in English and Hindi.",
         },
@@ -137,20 +137,20 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           id: "alternatives",
           title: "Explore alternatives",
-          status: "Simulated alternative discovery live in Phase 1.1",
+          status: "Constraint-aware comparison live in V2",
           description:
             "Preference-based backup trains across classes, nearby stations, alternate dates, and connecting routes with side-by-side comparison.",
         },
       ],
     },
     testingSection: {
-      eyebrow: "Try Phase 1.1 Now",
+      eyebrow: "Try RailSaathi V2 Now",
       heading: "How to try the RailSaathi web chat",
       intro:
-        "Click Start Chat to open the conversational web interface directly in your browser. Explore all 16 simulated PNR scenarios with no external setup required.",
+        "Click Start Chat to open the bilingual decision assistant. Explore Demo Mode (0000000001–0000000003) or switch to Real Journey Mode with no external setup required.",
       noticeTitle: "Simulated Railway Data Only",
       noticeBody:
-        "This educational prototype does not connect to IRCTC, live railway APIs, or WhatsApp. Real PNR numbers are never stored or transmitted—only demonstration PNRs 0000000001 to 0000000016 are supported.",
+        "This educational prototype does not connect to IRCTC or live railway APIs. Real PNR numbers are never stored or transmitted—Real Journey Mode uses manually entered ticket details and static route schedules.",
       commandsTitle: "What you can try inside /chat",
       commands: [
         {
@@ -161,7 +161,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           command: "0000000001 – 0000000016",
           result:
-            "Inspect 16 simulated scenarios: GNWL, WL, RAC, charted WL (e-ticket & counter), CNF, mixed (charted & un-charted), retrieval error, RLWL, RLGN, PQWL, TQWL, RSWL, CAN, and RQWL.",
+            "Inspect 3 demo PNRs (0000000001 WL 14, 0000000002 RAC 8, 0000000003 CNF) or enter your own ticket status in Real Journey Mode.",
         },
         {
           command: "Find Alternatives",
@@ -215,7 +215,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
   },
   hi: {
     logoSubtitle: "रेल टिकट साथी",
-    bannerBadge: "शैक्षणिक प्रोटोटाइप • Phase 1.1",
+    bannerBadge: "शैक्षणिक प्रोटोटाइप • V2",
     bannerText:
       "डेमो रेलवे डेटा पर आधारित संवादात्मक वेब प्रोटोटाइप — आधिकारिक WhatsApp या IRCTC सेवा नहीं।",
     nav: {
@@ -227,7 +227,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     hero: {
       badgePrimary: "द्विभाषी संवादात्मक वेब ऐप",
-      badgeSecondary: "Phase 1.1 • डेमो मोड",
+      badgeSecondary: "V2 • डेमो और रियल मोड",
       headlineLine1: "कम अनिश्चितता।",
       headlineLine2: "बेहतर यात्रा निर्णय।",
       intro:
@@ -239,7 +239,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
     },
     preview: {
       title: "रेलसाथी वेब चैट प्रीव्यू",
-      subtitle: "Phase 1.1 चैट प्रवाह का उदाहरण",
+      subtitle: "V2 चैट प्रवाह का उदाहरण",
       badge: "डेमो डेटा",
       userGreeting: "हिंदी (2)",
       botMenu:
@@ -257,7 +257,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           id: "understand",
           title: "अपना टिकट समझें",
-          status: "Phase 1.1 में 16 डेमो PNR परिदृश्य लाइव",
+          status: "V2 में 3 डेमो PNR + रियल जर्नी मोड लाइव",
           description:
             "English और हिंदी में WL, GNWL, RLWL, RLGN, PQWL, TQWL, RQWL, RSWL, RAC, CNF और मिश्रित बुकिंग की सरल और स्पष्ट व्याख्या।",
         },
@@ -271,20 +271,20 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           id: "alternatives",
           title: "बेहतर विकल्प खोजें",
-          status: "Phase 1.1 में डेमो वैकल्पिक खोज लाइव",
+          status: "V2 में शर्त-आधारित तुलना लाइव",
           description:
             "प्राथमिकताओं के आधार पर अन्य श्रेणियों, नजदीकी स्टेशनों, वैकल्पिक तारीखों और कनेक्टिंग ट्रेनों की तुलना।",
         },
       ],
     },
     testingSection: {
-      eyebrow: "Phase 1.1 अभी आज़माएं",
+      eyebrow: "RailSaathi V2 अभी आज़माएं",
       heading: "रेलसाथी वेब चैट कैसे आज़माएं",
       intro:
-        "सीधे अपने ब्राउज़र में संवादात्मक वेब इंटरफ़ेस खोलने के लिए 'चैट शुरू करें' पर क्लिक करें। सभी 16 डेमो PNR परिदृश्य बिना किसी बाहरी सेटअप के जांचें।",
+        "सीधे अपने ब्राउज़र में द्विभाषी निर्णय सहायक खोलने के लिए 'चैट शुरू करें' पर क्लिक करें। Demo Mode (0000000001–0000000003) या Real Journey Mode बिना किसी सेटअप के आज़माएं।",
       noticeTitle: "केवल डेमो रेलवे डेटा",
       noticeBody:
-        "यह शैक्षणिक प्रोटोटाइप IRCTC, लाइव रेलवे API या WhatsApp से जुड़ा नहीं है। कोई वास्तविक PNR सेव या भेजा नहीं जाता — केवल डेमो PNR 0000000001 से 0000000016 समर्थित हैं।",
+        "यह शैक्षणिक प्रोटोटाइप IRCTC या लाइव रेलवे API से जुड़ा नहीं है। कोई वास्तविक PNR सेव नहीं होता — Real Journey Mode में उपयोगकर्ता द्वारा दर्ज विवरण और स्टैटिक समय-सारणी का उपयोग होता है।",
       commandsTitle: "/chat में आप क्या आज़मा सकते हैं",
       commands: [
         {
@@ -295,7 +295,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
         {
           command: "0000000001 – 0000000016",
           result:
-            "16 डेमो स्थितियां देखें: GNWL, WL, RAC, चार्ट के बाद WL (ई-टिकट व काउंटर), CNF, मिश्रित (चार्ट के पहले/बाद), त्रुटि, RLWL, RLGN, PQWL, TQWL, RSWL, CAN व RQWL।",
+            "3 डेमो PNR (0000000001 WL 14, 0000000002 RAC 8, 0000000003 CNF) देखें या Real Journey Mode में अपनी टिकट स्थिति दर्ज करें।",
         },
         {
           command: "वैकल्पिक ट्रेनें खोजें",
