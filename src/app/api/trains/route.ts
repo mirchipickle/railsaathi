@@ -86,8 +86,8 @@ export async function GET(request: Request) {
 
   const metadata = {
     source: "RailSaathi Static Schedule Dataset (trains.min.json / schedules.min.json)",
-    freshness: "Static snapshot (non-live)",
-    limitations: "Schedules only — live seat availability and fares are not included.",
+    snapshotDate: "2026-12-18 (Static Snapshot)",
+    limitations: "Schedules only — live seat availability, operating-day exceptions, and fares are not included.",
   };
 
   if (from && to) {

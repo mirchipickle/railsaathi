@@ -109,7 +109,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       badge: "Demo Data",
       userGreeting: "English (1)",
       botMenu:
-        "Enter a 10-digit PNR number (demo PNRs: 0000000001 to 0000000016).",
+        "Enter a 10-digit PNR number (demo PNRs: 0000000001 to 0000000003).",
       userChoice: "0000000001",
       botReply:
         "12760 Charminar Express (HYB → MAS) • 3A\nBooking: GNWL 25 | Current: GNWL 12\nYour waiting list position improved. Tap Find Alternatives or Track My PNR.",
@@ -159,7 +159,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
             "Select your preferred conversation language using buttons or by typing 1 or 2.",
         },
         {
-          command: "0000000001 – 0000000016",
+          command: "0000000001 – 0000000003",
           result:
             "Inspect 3 demo PNRs (0000000001 WL 14, 0000000002 RAC 8, 0000000003 CNF) or enter your own ticket status in Real Journey Mode.",
         },
@@ -177,7 +177,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       tryNowCta: "Start Chat Now",
       fallbackNotePrefix:
         "Leading zeros are preserved during 10-digit PNR validation — try entering ",
-      fallbackNoteSuffix: " (or 0000000001–0000000016) inside the chat.",
+      fallbackNoteSuffix: " (or 0000000001–0000000003) inside the chat.",
     },
     roadmapSection: {
       heading: "Development Scope & Next Phases",
@@ -243,7 +243,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       badge: "डेमो डेटा",
       userGreeting: "हिंदी (2)",
       botMenu:
-        "10-अंकों का PNR दर्ज करें (डेमो PNR: 0000000001 से 0000000016)।",
+        "10-अंकों का PNR दर्ज करें (डेमो PNR: 0000000001 से 0000000003)।",
       userChoice: "0000000001",
       botReply:
         "12760 चारमीनार एक्सप्रेस (HYB → MAS) • 3A\nबुकिंग: GNWL 25 | वर्तमान: GNWL 12\nआपकी स्थिति में सुधार हुआ है। वैकल्पिक ट्रेनें देखें।",
@@ -293,7 +293,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
             "बटन दबाकर या 1 / 2 लिखकर अपनी पसंदीदा भाषा चुनें।",
         },
         {
-          command: "0000000001 – 0000000016",
+          command: "0000000001 – 0000000003",
           result:
             "3 डेमो PNR (0000000001 WL 14, 0000000002 RAC 8, 0000000003 CNF) देखें या Real Journey Mode में अपनी टिकट स्थिति दर्ज करें।",
         },
@@ -311,7 +311,7 @@ export const LANDING_COPY: Record<SiteLanguage, LandingCopy> = {
       tryNowCta: "अभी चैट शुरू करें",
       fallbackNotePrefix:
         "10-अंकों की PNR जांच के दौरान शुरुआती शून्य सुरक्षित रहते हैं — चैट में ",
-      fallbackNoteSuffix: " (या 0000000001–0000000016) दर्ज करके देखें।",
+      fallbackNoteSuffix: " (या 0000000001–0000000003) दर्ज करके देखें।",
     },
     roadmapSection: {
       heading: "विकास दायरा और अगले चरण",

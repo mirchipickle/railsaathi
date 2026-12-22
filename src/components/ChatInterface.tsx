@@ -720,8 +720,8 @@ export function ChatInterface() {
                     <div className="space-y-1.5 pt-1">
                       <p className="text-[11px] font-semibold text-[#123524]">
                         {isHindi
-                          ? "उपलब्ध ट्रेन समय-सारणी (स्टैटिक स्नैपशॉट — लाइव सीट और किराया असत्यापित):"
-                          : "Matching Train Schedules (Static Snapshot — Live Seats & Fares Unverified):"}
+                          ? "उपलब्ध ट्रेन समय-सारणी (स्टैटिक स्नैपशॉट: 2026-12-18 — लाइव सीट, संचालन दिन और किराया असत्यापित):"
+                          : "Matching Train Schedules (Source: Static Dataset • Snapshot: 2026-12-18 • Live seats & fares unverified):"}
                       </p>
                       <div className="grid gap-2 sm:grid-cols-2">
                         {routeSuggestions.slice(0, 6).map((t) => (

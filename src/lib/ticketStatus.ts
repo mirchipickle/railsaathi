@@ -96,8 +96,8 @@ export function parseTicketStatus(rawStatus: string): ParsedTicketStatus {
         wlCount: 1,
         isMixed: false,
         isRecognized: true,
-        summaryEn: `Waitlisted (${rawStatus.trim()}): You do not have a confirmed seat yet; final allotment is decided at chart preparation.`,
-        summaryHi: `प्रतीक्षा सूची (${rawStatus.trim()}): आपकी सीट अभी कन्फर्म नहीं है; अंतिम आवंटन चार्ट तैयार होने पर तय होता है।`,
+        summaryEn: `Fully Waitlisted (${rawStatus.trim()}): Under IRCTC e-ticket rules, a fully waitlisted e-ticket that remains WL after chart preparation is automatically cancelled and cannot be used for boarding. Verify final chart status on IRCTC / NTES.`,
+        summaryHi: `पूरी तरह वेटिंग (${rawStatus.trim()}): IRCTC ई-टिकट नियमों के अनुसार, चार्ट तैयार होने के बाद भी पूरी तरह वेटिंग रहने वाला ई-टिकट स्वतः रद्द हो जाता है और उससे यात्रा नहीं की जा सकती। IRCTC / NTES पर अंतिम चार्ट स्थिति जांचें।`,
       };
     }
   }
@@ -114,8 +114,8 @@ export function parseTicketStatus(rawStatus: string): ParsedTicketStatus {
       wlCount,
       isMixed: true,
       isRecognized: true,
-      summaryEn: `Mixed passenger status (NOT fully confirmed): Confirmed: ${cnfCount}, RAC: ${racCount}, Waitlisted: ${wlCount}. Only confirmed/RAC passengers can board; check IRCTC / NTES for chart updates.`,
-      summaryHi: `मिश्रित यात्री स्थिति (पूरी तरह कन्फर्म नहीं): कन्फर्म: ${cnfCount}, RAC: ${racCount}, वेटिंग: ${wlCount}। केवल कन्फर्म/RAC यात्री ही चढ़ सकते हैं; चार्ट अपडेट के लिए IRCTC / NTES जांचें।`,
+      summaryEn: `Partially Confirmed Group E-Ticket (NOT fully confirmed): Confirmed: ${cnfCount}, RAC: ${racCount}, Waitlisted: ${wlCount}. Unlike fully waitlisted e-tickets, partially confirmed e-tickets are not auto-cancelled at charting, but boarding and separate berths are not guaranteed—verify final chart status and applicable IRCTC rules (contents.irctc.co.in/en/Waitlisted_E-Ticket.html).`,
+      summaryHi: `आंशिक रूप से कन्फर्म ग्रुप ई-टिकट (पूरी तरह कन्फर्म नहीं): कन्फर्म: ${cnfCount}, RAC: ${racCount}, वेटिंग: ${wlCount}। पूरी तरह वेटिंग ई-टिकट के विपरीत, आंशिक कन्फर्म ई-टिकट चार्टिंग पर स्वतः रद्द नहीं होते, लेकिन बोर्डिंग या अलग बर्थ की गारंटी नहीं है—अंतिम चार्ट स्थिति और IRCTC नियम अवश्य जांचें।`,
     };
   }
 
